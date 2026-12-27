@@ -1,0 +1,76 @@
+name: Verify and mirror quiz 02 after release
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/release-quiz-02.yml]
+  schedule:
+    - cron: "45,55 10 28 12 *"
+    - cron: "5,20 11 28 12 *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: quiz-02-release
+  cancel-in-progress: false
+
+env:
+  EXAM: https://middle101-teacher.qiuzhenpython.workers.dev/exams/quiz-02
+  SHA256: 4a3b16582a70a5161fb2990dfeb5e715a5b3ebc77cd5b63f5adcb06a6407e6d6
+
+jobs:
+  check:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify public access before the exam
+        run: |
+          set -eu
+          curl -fsS --max-time 20 --retry 2 "$EXAM/status" | jq -e '.available == false and .retryAfterMs > 0'
+          test "$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "$EXAM/file")" = 404
+          test "$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "$EXAM/preview")" = 303
+          test "$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "$EXAM/preview?download=1")" = 303
+
+  mirror:
+    if: github.event_name != 'push' && github.repository == 'QiuzhenCourse/middle101-26fall'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish only the server-released notebook
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if test -f source/coursework/quiz-02.ipynb; then exit 0; fi
+          target=$(date -u -d '2026-12-28 11:00:00 UTC' +%s)
+          delay=$((target - $(date -u +%s)))
+          if (( delay > 1000 || delay < -86400 )); then exit 0; fi
+          if (( delay > 0 )); then sleep "$delay"; fi
+          curl -fsS --max-time 30 --retry 4 --retry-all-errors "$EXAM/file" -o "$RUNNER_TEMP/quiz-02.ipynb"
+          echo "$SHA256  $RUNNER_TEMP/quiz-02.ipynb" | sha256sum --check
+          cp "$RUNNER_TEMP/quiz-02.ipynb" source/coursework/
+          python - <<'PYCODE'
+          import json
+          from pathlib import Path
+          path = Path("coursework/catalog.json")
+          catalog = json.loads(path.read_text())
+          assert all(e["id"] != "quiz-02" for e in catalog["exams"])
+          catalog["exams"].append({
+              "id": "quiz-02",
+              "title": "《计算机编程基础》小测 2",
+              "description": "共 19 题，满分 100 分，考试时间 60 分钟。",
+              "notebook": "quiz-02.ipynb"
+          })
+          path.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\n")
+          PYCODE
+          python scripts/prepare_coursework.py
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add source/coursework/quiz-02.ipynb coursework/catalog.json
+          git commit -m 'Publish released quiz 02 to the course mirror'
+          git push origin HEAD:main
+          gh workflow run pages.yml --ref main

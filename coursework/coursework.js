@@ -1,5 +1,6 @@
 "use strict";
 
+const quizService = "https://middle101-teacher.qiuzhenpython.workers.dev/exams/quiz-02";
 const homework = document.getElementById("homework");
 const exams = document.getElementById("exams");
 const uploads = document.getElementById("uploads");
@@ -63,7 +64,11 @@ function showReleases(list, entries, emptyMessage, sharedUpload) {
   const cards = entries.map((entry) => {
     const card = releaseCard(entry);
     const actions = actionsFor(card);
-    if (entry.notebook) {
+    if (entry.id === "quiz-02" && !entry.notebook) {
+      const download = button("下载试卷", quizService + "/file", true);
+      download.download = "quiz-02.ipynb";
+      actions.append(download, button("用 JupyterLite 打开", "../lite/lab/index.html?exam=quiz-02"));
+    } else if (entry.notebook) {
       const download = button("下载题目", "materials/" + encodeURIComponent(entry.notebook), true);
       download.download = entry.notebook;
       actions.append(download);
@@ -104,6 +109,37 @@ function showUploads(list, catalog) {
   if (current) document.getElementById(current.id).scrollIntoView();
 }
 
+// Only the service clock can release the exam. Recheck open pages at the deadline.
+async function checkQuiz(catalog) {
+  let retry = 30000;
+  try {
+    const response = await fetch(quizService + "/status", {
+      credentials: "omit", cache: "no-store", signal: AbortSignal.timeout(12000)
+    });
+    if (!response.ok) throw new Error("Exam status unavailable");
+    const status = await response.json();
+    if (status.available === true) {
+      const entry = {id: "quiz-02", title: status.title, description: status.description};
+      showReleases(exams, [...catalog.exams, entry], "", catalog.uploadUrl);
+      return;
+    }
+    if (status.retryAfterMs > 0) retry = Math.min(status.retryAfterMs + 250, 300000);
+  } catch {
+    // The scheduled mirror is published only after the worker releases the file.
+    try {
+      const response = await fetch("catalog.json", {cache:"no-store", signal:AbortSignal.timeout(12000)});
+      const latest = await response.json();
+      if (latest.exams.some(item => item.id === "quiz-02" && item.notebook === "quiz-02.ipynb")) {
+        showReleases(exams, latest.exams, "", latest.uploadUrl);
+        return;
+      }
+    } catch {
+      // Leave the existing catalog visible until the next check.
+    }
+  }
+  setTimeout(() => checkQuiz(catalog), retry);
+}
+
 async function renderCoursework() {
   try {
     const response = await fetch("catalog.json", { cache: "no-cache" });
@@ -111,6 +147,7 @@ async function renderCoursework() {
     const catalog = await response.json();
     if (homework) showReleases(homework, catalog.homework, "暂无已发布的课后作业。", catalog.uploadUrl);
     if (exams) showReleases(exams, catalog.exams, "暂无已发布的考试。", catalog.uploadUrl);
+    if (exams && !catalog.exams.some(entry => entry.id === "quiz-02")) checkQuiz(catalog);
     if (uploads) showUploads(uploads, catalog);
   } catch {
     for (const list of [homework, exams, uploads].filter(Boolean)) {

@@ -130,14 +130,78 @@ function validateBody(path,text) {
   }
 }
 
+
+// The public Pages build contains only the release UI, never the examination.
+const QUIZ = '/exams/quiz-02';
+const RELEASE = Date.parse('2026-12-28T19:00:00+08:00');
+const QUIZ_HASH = '4a3b16582a70a5161fb2990dfeb5e715a5b3ebc77cd5b63f5adcb06a6407e6d6';
+const COURSE_ORIGIN = 'https://qiuzhencourse.github.io';
+
+async function quizContent(env) {
+  const parts = [env.QUIZ_02_1, env.QUIZ_02_2, env.QUIZ_02_3, env.QUIZ_02_4];
+  requireThat(parts.every(part => typeof part === 'string' && part.length),503,'试卷暂时不可用。');
+  const text = parts.join('');
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(text)));
+  const hex = Array.from(hash, byte => byte.toString(16).padStart(2,'0')).join('');
+  requireThat(hex === QUIZ_HASH,503,'试卷校验失败。');
+  return text;
+}
+
+function quizFile(text, publicFile) {
+  const response = reply(text,'application/x-ipynb+json');
+  response.headers.set('Content-Disposition','attachment; filename="quiz-02.ipynb"');
+  if (publicFile) response.headers.set('Access-Control-Allow-Origin', COURSE_ORIGIN);
+  return response;
+}
+
+async function publicQuiz(path, env) {
+  const remaining = RELEASE - Date.now();
+  if (path === QUIZ + '/status') {
+    const data = remaining > 0
+      ? {available:false, retryAfterMs:remaining}
+      : {available:true, title:'《计算机编程基础》小测 2', description:'共 19 题，满分 100 分，考试时间 60 分钟。'};
+    const response = json(data);
+    response.headers.set('Access-Control-Allow-Origin', COURSE_ORIGIN);
+    return response;
+  }
+  requireThat(remaining <= 0,404,'试卷尚未开放。');
+  return quizFile(await quizContent(env),true);
+}
+
+async function previewQuiz(req,env,key,origin,query) {
+  let user;
+  try {
+    const session = await read(req,key,'m101');
+    user = await identity(session.token);
+    requireThat(user.id === session.id,403,'教师账号已切换。');
+  } catch (error) {
+    if (error.status !== 401) throw error;
+    return redirect(origin+'/login?preview=quiz-02&nonce='+crypto.randomUUID());
+  }
+  const text = await quizContent(env);
+  if (query.get('download') === '1') return quizFile(text,false);
+  const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+  const cells = JSON.parse(text).cells.map(cell => escape([].concat(cell.source).join(''))).join('\n\n');
+  return reply(`<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>小测 2 · 教师预览</title>
+    <style>body{max-width:54rem;padding:1rem;margin:auto;line-height:1.65;font-family:system-ui;color:#203b34}
+    a{color:#135f50}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:1rem/1.7 system-ui}</style>
+    <h1>小测 2 · 教师预览</h1><p>学生开放时间为北京时间 2026 年 12 月 28 日 19:00。</p>
+    <a href="?download=1">下载试卷</a>　<a href="https://qiuzhencourse.github.io/middle101-26fall/coursework/">返回课程页</a>
+    <pre>${cells}</pre></html>`,'text/html');
+}
+
 async function handle(req,env) {
   const {origin,pathname:path,searchParams:query}=new URL(req.url);
   const ready=Boolean(env.SESSION_KEY && env.CLIENT_ID && env.CLIENT_SECRET);
+  if(req.method==='GET' && [QUIZ+'/status',QUIZ+'/file'].includes(path))return publicQuiz(path,env);
   if(req.method==='GET' && path==='/health')return json({ready});
   if(req.method==='GET' && path==='/panel.js')return reply(client,'application/javascript');
   if(req.method==='GET' && ['/publish','/logout'].includes(path))return reply(panel,'text/html');
   requireThat(ready,503,'教师授权服务尚未配置完成。学生本地保存不受影响。');
   const key=await crypto.subtle.importKey('raw',decode(env.SESSION_KEY),'AES-GCM',false,['encrypt','decrypt']);
+  if(path===QUIZ+'/preview' && req.method==='GET')return previewQuiz(req,env,key,origin,query);
   if(path==='/login' && req.method==='GET') {
     const nonce=query.get('nonce');
     requireThat(/^[0-9a-f-]{36}$/.test(nonce||''),400,'请从课程网站点击教师登录。');
@@ -146,7 +210,7 @@ async function handle(req,env) {
     auth.search=new URLSearchParams({client_id:env.CLIENT_ID,redirect_uri:origin+'/callback',state,
       code_challenge:url64(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(verifier)))),
       code_challenge_method:'S256'});
-    return redirect(auth.href,cookie('m101-login',await seal(key,'m101-login',{state,verifier,nonce,exp:now()+600}),600));
+    return redirect(auth.href,cookie('m101-login',await seal(key,'m101-login',{state,verifier,nonce,preview:query.get('preview')==='quiz-02',exp:now()+600}),600));
   }
   if(path==='/callback' && req.method==='GET') {
     const login=await read(req,key,'m101-login');
@@ -163,6 +227,7 @@ async function handle(req,env) {
     const duration=Math.min(LIFE,grant.expires_in||LIFE);
     const exp=now()+duration;
     const session=await seal(key,'m101',{id:user.id,token,exp,csrf:random()});
+    if(login.preview) return redirect(origin+QUIZ+'/preview',cookie('m101',session,duration),cookie('m101-login','',0));
     // Only a non-authorizing UI indicator reaches the static course origin.
     const fragment=new URLSearchParams({nonce:login.nonce,login:user.login,exp});
     return redirect(COURSE+'teacher-login.html#'+fragment,cookie('m101',session,duration),cookie('m101-login','',0));

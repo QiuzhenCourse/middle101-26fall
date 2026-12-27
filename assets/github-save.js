@@ -187,3 +187,35 @@ window.addEventListener('keydown', event=>{
 import('./lecture-updates.js')
   .then(({watchLectures})=>watchLectures(notice,ctx=>revisions.delete(ctx)))
   .catch(()=>{});
+
+// Import the released test into browser storage once. Never replace a student's work.
+async function openQuiz() {
+  const path = 'coursework/quiz-02.ipynb';
+  for (let i = 0; !window.jupyterapp?.shell && i < 600; i++) {
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  const app = window.jupyterapp;
+  if (!app?.shell) throw new Error('JupyterLite 尚未就绪，请刷新页面。');
+  await app.restored;
+  const fs = app.serviceManager.contents;
+  const folder = await fs.get('coursework', {content:true});
+  if (!folder.content.some(file => file.path === path)) {
+    const response = await fetch('https://middle101-teacher.qiuzhenpython.workers.dev/exams/quiz-02/file', {
+      credentials:'omit', cache:'no-store', signal:AbortSignal.timeout(20000)
+    });
+    if (!response.ok) throw new Error('试卷暂时无法打开，请从课程页重新进入。');
+    const content = await response.json();
+    if (content.nbformat !== 4 || !Array.isArray(content.cells) || content.metadata?.kernelspec?.name !== 'python') {
+      throw new Error('试卷格式有误，请联系教师。');
+    }
+    const latest = await fs.get('coursework', {content:true});
+    if (!latest.content.some(file => file.path === path)) {
+      await fs.save(path, {type:'notebook', format:'json', content});
+    }
+  }
+  await app.commands.execute('docmanager:open', {path});
+}
+
+if (location.pathname.endsWith('/lab/index.html') && new URLSearchParams(location.search).get('exam') === 'quiz-02') {
+  openQuiz().catch(error => notice(error.message));
+}
