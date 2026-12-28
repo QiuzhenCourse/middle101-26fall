@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{name}} · 教师发布</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#173b36;background:#f7f8f5;font:1rem/1.65 system-ui,sans-serif}
+main{max-width:46rem;margin:1.5rem auto;padding:0 1.1rem}nav,.buttons{display:flex;flex-wrap:wrap;gap:.8rem;align-items:center;justify-content:space-between}
+h1{font-size:1.55rem;margin:1rem 0 .3rem}p{margin:.45rem 0}a,summary{color:#08695e}form,details,section{background:white;border:1px solid #cedbd4;border-radius:12px;padding:1rem;margin:.85rem 0}
+input{display:block;width:100%;margin:.35rem 0 .75rem;font:inherit}input[type=url]{border:1px solid #96aca5;padding:.4rem;border-radius:.35rem}
+button{background:#0b584e;border:1px solid #0b584e;color:white;border-radius:.45rem;font:inherit;font-weight:600;padding:.5rem .9rem;cursor:pointer}
+button.alt{background:white;color:#0b584e}button:disabled{opacity:.55;cursor:default}label,summary{font-weight:650}summary{cursor:pointer}
+small{color:#48645c}pre,p{white-space:pre-wrap;overflow-wrap:anywhere}pre{font: .95rem/1.7 ui-monospace,monospace}
+#message{color:#a13622}#progress{font-weight:600}dialog{max-width:min(90vw,30rem);border:1px solid #cedbd4;border-radius:.7rem;color:inherit}dialog::backdrop{background:#052b2677}
+</style>
+<script src="/exam-ui.js" defer></script>
+<main id="manager" data-id="{{id}}" data-revision="{{revision}}" data-csrf="{{csrf}}" data-phase="{{phase}}" data-hash="{{hash}}" data-start="{{start}}">
+<nav><a href="https://qiuzhencourse.github.io/middle101-26fall/coursework/{{query}}">← 返回作业与考试</a><span>教师 {{login}}</span></nav>
+<h1>{{name}} · 试题管理</h1>
+<p id="stage">{{state}}</p>
+<p id="message" role="alert"></p>
+<p id="progress" role="status"></p>
+<form id="upload" {{locked}}>
+<label for="file">选择试卷</label> <small>仅限 .ipynb，最大 5 MiB</small>
+<input id="file" type="file" accept=".ipynb" required>
+<div {{demo}}><label for="inbox">本次考试的坚果云收件箱</label>
+<input id="inbox" type="url" placeholder="https://send2me.cn/…" value="{{inbox}}" {{required}}></div>
+<div class="buttons"><small>暂存后仅教师可见，可重新上传。</small><button type="submit" class="alt">{{save}}</button></div>
+</form>
+<details {{empty}} {{open}}><summary>预览试卷 · {{filename}}</summary>
+<p>{{info}}</p><a href="preview?download=1">下载核对</a><pre>{{preview}}</pre></details>
+<section {{empty}}>
+<p {{locked}}>确认试题不含答案或个人信息后再开放。公开后文件会留在 GitHub 历史中。</p>
+<div class="buttons"><button type="button" id="release" {{locked}}>对外开放</button>
+<button class="alt" type="button" id="check" {{verifyHidden}}>重新检查</button>
+<a id="student" href="https://qiuzhencourse.github.io/middle101-26fall/coursework/{{query}}" target="_blank" rel="noopener">查看学生入口</a></div>
+</section>
+<dialog><strong>确认对外开放「{{name}}」？</strong><p>{{filename}}</p><p>确认后立即提交到公开仓库。请核对发布的是试卷。</p>
+<div class="buttons"><button type="button" id="cancel" class="alt">取消</button><button type="button" id="confirm">确认开放</button></div></dialog>
+</main></html>

@@ -183,6 +183,38 @@ test('login, authorization, optimistic concurrency and explicit publication',asy
   assert.equal(await (await file()).text(),revision.content);
   assert.equal((await status()).available,true);
   assert.equal(posted,1);
+  // The new private staging area never shares the legacy public object.
+  const drafts = new Map();
+  drafts.put = drafts.set;
+  const isolated = new QuizPublication({storage:{kv:drafts,transactionSync:fn=>fn()}},{});
+  const priorBinding=env.QUIZ_PUBLICATION;
+  env.QUIZ_PUBLICATION={idFromName:name=>name,get:name=>{
+    assert.equal(name,'26fall/quiz-03');
+    return {fetch:(url,opts)=>isolated.fetch(new Request(url,opts))};
+  }};
+  const url='/exams/26fall/quiz-03';
+  const manageDraft=()=>request(url+'/preview',{headers:{Cookie:cookie(finish)}});
+  const draft={...upload,inbox:'https://send2me.cn/fake/test',previous:''};
+  assert.equal((await request(url+'/preview')).status,401);
+  assert.equal((await request(url+'/preview?download=1')).status,401);
+  assert.equal((await request(url+'/file')).status,404);
+  assert.equal((await request(url+'/status')).status,404);
+  assert.equal((await post('exam/quiz-03/draft',draft,'')).status,401);
+  assert.equal((await post('exam/quiz-03/draft',{...draft,csrf:'invalid'})).status,403);
+  assert.equal((await post('exam/quiz-03/draft',{...draft,inbox:'https://example.com'})).status,400);
+  const staged=await post('exam/quiz-03/draft',draft);
+  assert.equal(staged.status,200);
+  const draftRev=(await staged.json()).revision;
+  assert.match(await (await manageDraft()).text(),/&lt;b&gt;第一稿/);
+  assert.equal((await post('exam/quiz-03/draft',draft)).status,409);
+  const changed=await post('exam/quiz-03/draft',{...draft,previous:draftRev,content:draft.content.replace('第一稿','第二稿')});
+  assert.equal(changed.status,200);
+  const rev=(await changed.json()).revision;
+  assert.equal((await post('exam/quiz-03/release',{...draft,previous:draftRev})).status,409);
+  assert.equal((await post('exam/quiz-03/release',{...draft,previous:rev})).status,503);
+  assert.match(await (await manageDraft()).text(),/已暂存/);
+  assert.equal(posted,1);
+  env.QUIZ_PUBLICATION=priorBinding;
   const signout=await post('logout');
   assert.match(signout.headers.getSetCookie()[0],/Max-Age=0/);
 });

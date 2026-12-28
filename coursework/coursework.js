@@ -107,7 +107,7 @@ const quizActions = quiz?.querySelector(".lesson-actions");
 const closedButtons = quizActions ? Array.from(quizActions.children) : [];
 let activeVersion = "";
 let checking = false;
-let nextCheck;
+
 
 // The login module moves this group in and out of the template as the session changes.
 const teacherControls = quiz?.querySelector(".quiz-teacher") ||
@@ -163,17 +163,16 @@ function enableQuiz(data) {
 
 async function checkQuiz() {
   if (checking || document.hidden) return;
-  clearTimeout(nextCheck);
+
   checking = true;
   try {
     const data = await readQuizStatus();
     if (data) enableQuiz(data);
     else disableQuiz("试题尚未发布。");
   } catch {
-    disableQuiz("暂时无法连接考试服务，正在重试。请检查网络或联系老师。");
+    disableQuiz("暂时无法连接考试服务，请刷新页面或联系老师。");
   } finally {
     checking = false;
-    nextCheck = setTimeout(checkQuiz, 5000);
   }
 }
 
@@ -196,9 +195,76 @@ async function renderCoursework() {
 }
 
 renderCoursework();
+const params = new URLSearchParams(location.search);
+const demo = /^demo-[a-z0-9-]{1,32}$/.test(params.get("exam") || "") ? params.get("exam") : "";
 if (quiz) {
-  checkQuiz();
-  window.addEventListener("pageshow", checkQuiz);
-  window.addEventListener("focus", checkQuiz);
-  document.addEventListener("visibilitychange", checkQuiz);
+  const view = document.getElementById("legacy-open");
+  function legacy() {
+    view.hidden = true;
+    quiz.hidden = false;
+    checkQuiz();
+  }
+  if (location.hash === "#quiz-02" || params.get("exam")==="quiz-02") legacy();
+  view.onclick = legacy;
+  window.addEventListener("hashchange", () => {
+    if (location.hash === "#quiz-02" && quiz.hidden) legacy();
+  });
 }
+
+async function showStaticExam(card) {
+  const id = demo || card.id;
+  if (demo) {
+    card.id = demo;
+    card.querySelector("h3").textContent = "模拟测试 · 仅用于验证发卷流程";
+  }
+  const status = card.querySelector('[role="status"]');
+  const actions = card.querySelector(".lesson-actions");
+  const stem = "/middle101-exams/26fall/" + id;
+  const paper = stem + ".ipynb";
+  const read = url => fetch(url + "?check=" + crypto.randomUUID(), {
+    cache:"no-store", credentials:"omit", redirect:"error", signal:AbortSignal.timeout(15000)
+  });
+  card.addEventListener("click", event => {
+    const op = event.target.closest("[data-exam-op]")?.dataset.examOp;
+    if (!op) return;
+    const target = new URL("/exams/26fall/" + id + "/" + op, quizService);
+    window.open(target.href, "_blank", "popup=yes,width=680,height=790,noopener");
+  });
+  try {
+    const response = await read(paper);
+    if (response.status === 404) {
+      status.textContent = "试题尚未开放，请在教师通知后刷新页面。";
+      return;
+    }
+    if (!response.ok) throw Error();
+    const bytes = await response.arrayBuffer();
+    const nb = JSON.parse(new TextDecoder().decode(bytes));
+    if (nb.nbformat !== 4 || !Array.isArray(nb.cells) || !nb.cells.length) throw Error();
+    const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+      n => n.toString(16).padStart(2, "0")).join("");
+    if (uploads) {
+      if (demo) {
+        status.textContent = "模拟测试不收取答卷。请勿提交个人资料。";
+        actions.replaceChildren();
+        return;
+      }
+      const record = await read(stem + ".json");
+      if (!record.ok) throw Error();
+      const info = await record.json();
+      if (info.hash !== hash || !/^https:\/\/send2me\.cn\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\/?$/.test(info.uploadUrl)) throw Error();
+      actions.replaceChildren(button("打开坚果云收件箱",info.uploadUrl,true));
+      status.textContent = "请提交填写好姓名的 .ipynb 答卷。";
+    } else {
+      const download = button("下载试题",URL.createObjectURL(new Blob([bytes],{type:"application/x-ipynb+json"})),true);
+      download.download = id + ".ipynb";
+      const query = new URLSearchParams({exam:id,v:hash});
+      actions.replaceChildren(download, button("用 JupyterLite 打开","../lite/lab/index.html?"+query),
+        button("前往上传页","upload.html"+(demo?"?exam="+demo:"")+"#"+id));
+      status.textContent = demo ? "模拟试题已开放，不收取答卷。" : "试题已开放。请保存并下载答卷后再提交。";
+    }
+  } catch {
+    status.textContent = "暂时无法读取考试文件，请检查网络并刷新页面。";
+  }
+}
+const currentExam = document.getElementById("quiz-03");
+if (currentExam) showStaticExam(currentExam);

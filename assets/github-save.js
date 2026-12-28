@@ -198,7 +198,8 @@ async function openQuiz(params) {
   await app.restored;
   const fs = app.serviceManager.contents;
   const revision = params.get('v') || '';
-  const filename = hash => 'coursework/quiz-02-' + hash.slice(0,12) + '.ipynb';
+  const id = params.get('exam');
+  const filename = hash => 'coursework/' + id + '-' + hash.slice(0,12) + '.ipynb';
   const exists = async path => {
     const folder = await fs.get('coursework', {content:true});
     return folder.content.some(file => file.path === path);
@@ -208,11 +209,21 @@ async function openQuiz(params) {
     return open(filename(revision));
   }
 
-  const {readQuizFile} = await import('../coursework/quiz-reader.js?v=27cc2af7f525');
-  const bytes = await readQuizFile(params.get('reader'));
+  let bytes;
+  if (id === 'quiz-02') {
+    const {readQuizFile} = await import('../coursework/quiz-reader.js?v=27cc2af7f525');
+    bytes = await readQuizFile(params.get('reader'));
+  } else {
+    const response = await fetch('/middle101-exams/26fall/' + id + '.ipynb?v=' + encodeURIComponent(revision), {
+      cache:'no-store', credentials:'omit', redirect:'error', signal:AbortSignal.timeout(20000)
+    });
+    if (!response.ok) throw new Error('未能读取试卷，请刷新作业与考试页面后重试。');
+    bytes = await response.arrayBuffer();
+  }
   if (!bytes) throw new Error('试题尚未发布或已撤回，请从课程页重新进入。');
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
   const hash = Array.from(digest, byte => byte.toString(16).padStart(2,'0')).join('');
+  if (id !== 'quiz-02' && hash !== revision) throw new Error('试卷版本不一致，请刷新作业与考试页面后重试。');
   const path = filename(hash);
   const content = JSON.parse(new TextDecoder().decode(bytes));
   if (content.nbformat !== 4 || !Array.isArray(content.cells) || !content.cells.length) {
@@ -231,6 +242,6 @@ async function openQuiz(params) {
 }
 
 const quizParams = new URLSearchParams(location.search);
-if (location.pathname.endsWith('/lab/index.html') && quizParams.get('exam') === 'quiz-02') {
+if (location.pathname.endsWith('/lab/index.html') && /^(quiz-0[23]|demo-[a-z0-9-]{1,32})$/.test(quizParams.get('exam'))) {
   openQuiz(quizParams).catch(error => notice(error.message));
 }

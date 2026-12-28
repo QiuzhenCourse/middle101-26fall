@@ -1,3 +1,5 @@
+import examTemplate from './exam.html';
+import examScript from './exam.js.txt';
 import panel from './panel.html';
 import client from './panel.js.txt';
 import quizPage from './quiz.html';
@@ -158,6 +160,7 @@ function quizFile(text) {
 export class QuizPublication {
   constructor(ctx,env) {
     this.storage = ctx.storage;
+    this.examApp = env.EXAM_APP;
     this.inbox = env.QUIZ_02_INBOX;
   }
 
@@ -167,7 +170,66 @@ export class QuizPublication {
     return kv.get('revision') ?? kv.get('version') ?? null;
   }
 
+  async draft(request){
+    const {kv}=this.storage;
+    const readContent=record=>{
+      const d=new TextDecoder();
+      let text='';
+      for(let i=0;i<record.chunks;i++)text+=d.decode(kv.get('part'+i),{stream:true});
+      return text+d.decode();
+    };
+    const current=()=> {
+      const r=kv.get('draft');
+      if(r?.phase==='sending' && Date.now()-r.start>210000) r.phase='uncertain';
+      return r;
+    };
+    if(request.method==='GET'){
+      const rec=current();
+      return json(rec?{...rec,content:readContent(rec)}:{});
+    }
+    const {id,data,action}=await request.json();
+    requireThat(examAction.test('/api/exam/'+id+'/'+action),400,'无效考试编号。');
+    if(action==='draft'){
+      const {content,filename,inbox}=data;
+      requireThat(typeof filename==='string' && filename.length<=255 && /\.ipynb$/i.test(filename),400,'请选择试卷文件。');
+      requireThat(id.startsWith('demo-')?inbox==='':typeof inbox==='string' && inboxPattern.test(inbox),400,'请填写本次考试的坚果云收件箱链接。');
+      const hash=await validateQuiz(data);
+      const bytes=enc.encode(content), size=512*1024;
+      const rec={filename,inbox,phase:'draft',saved:Date.now(),revision:crypto.randomUUID(),hash,chunks:Math.ceil(bytes.length/size)};
+      this.storage.transactionSync(()=>{
+        const old=current();
+        requireThat((old?.revision||'')===data.previous && (!old||old.phase==='draft'),409,'试卷状态已改变，请刷新窗口。');
+        for(let i=0;i<rec.chunks;i++)kv.put('part'+i,bytes.slice(i*size,(i+1)*size));
+        for(let i=rec.chunks;i<(old?.chunks||0);i++)kv.delete('part'+i);
+        kv.put('draft',rec);
+      });
+      return json({revision:rec.revision,hash});
+    }
+    const rec=current();
+    requireThat(rec && rec.revision===data.previous,409,'试卷已更新，请刷新窗口，核对新版本。');
+    if(rec.phase==='sent')return json({commit:rec.commit});
+    requireThat(rec.phase!=='sending',409,'该版本已开始发布，请稍后刷新。');
+    const before=rec.phase;
+    rec.phase='sending';rec.start=Date.now();rec.attempt=crypto.randomUUID();
+    kv.put('draft',rec);
+    let submitting=false;
+    try {
+      const token=await examToken(this.examApp);
+      submitting=true;
+      const commit=await sendPaper(token,id,rec,readContent(rec));
+      if(current().attempt===rec.attempt)kv.put('draft',{...rec,phase:'sent',commit});
+      return json({commit});
+    }catch(err){
+      if(current().attempt===rec.attempt)kv.put('draft',{...rec,phase:submitting?'uncertain':before});
+      throw err;
+    }
+  }
+
   async fetch(request) {
+    if(new URL(request.url).pathname==='/draft') {
+      try{return await this.draft(request)}
+      catch(e){return json({message:e instanceof Failure?e.message:'未能完成考试操作，请刷新窗口核对。'},e instanceof Failure?e.status:502)}
+    }
     const {kv} = this.storage;
     if (request.method === 'PUT') {
       if (!this.inbox?.startsWith('https://send2me.cn/')) {
@@ -223,7 +285,84 @@ async function publicQuiz(path, env) {
   return result;
 }
 
-async function uploadQuiz(data, env) {
+// Separate object per paper. Only authenticated teacher routes below can reach these methods.
+const examRepo = 'QiuzhenCourse/middle101-exams';
+const examPath = /^\/exams\/26fall\/(quiz-03|demo-[a-z0-9-]{1,32})\/(upload|preview)$/;
+const examAction = /^\/api\/exam\/(quiz-03|demo-[a-z0-9-]{1,32})\/(draft|release)$/;
+const inboxPattern = /^https:\/\/send2me\.cn\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\/?$/;
+function draftObject(env,id){
+  const ns=env.QUIZ_PUBLICATION;
+  return ns.get(ns.idFromName('26fall/'+id));
+}
+function title(id){return id==='quiz-03'?'第三次测试':'模拟测试 · '+id}
+async function examPage(req,env,key,id,operation,download){
+  const session=await read(req,key,'m101');
+  const user=await identity(session.token);
+  requireThat(user.id===session.id,403,'教师账号已切换。');
+  const response=await draftObject(env,id).fetch('https://quiz.internal/draft');
+  requireThat(response.ok,503,'未能读取暂存稿。');
+  const draft=await response.json();
+  const {filename='',revision='',hash='',inbox='',content='',phase='empty',start=0}=draft;
+  if(download){
+    requireThat(content,404,'尚未暂存。');
+    const r=quizFile(content);
+    r.headers.set('Content-Disposition','attachment; filename="'+id+'.ipynb"');
+    return r;
+  }
+  const demo=id.startsWith('demo-'), locked=['sent','sending'].includes(phase);
+  const preview=content?JSON.parse(content).cells.map(c=>[].concat(c.source).join('')).join('\n\n'):'';
+  const values={
+    id,login:user.login,csrf:session.csrf,name:title(id),phase,hash,start,revision,filename,preview,inbox,
+    query:demo?'?exam='+id:'#'+id, demo:demo?'hidden':'',required:demo?'':'required',empty:content?'':'hidden',
+    open:operation==='preview'?'open':'', locked:locked?'hidden':'',verifyHidden:locked?'':'hidden',
+    state:({empty:'尚未上传试卷。',draft:'已暂存，学生不可见。',sending:'正在提交，请稍后刷新本窗口。',sent:'已提交，请核对公开地址。',uncertain:'提交结果未确认。请点击对外开放重试同一版本，或核对公开地址。'})[phase],
+    save:content?'重新暂存':'上传并暂存', info:content?'版本 '+hash.slice(0,12)+' · '+new Date(draft.saved).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})+' 北京时间\n'+(demo?'模拟考试不收取答卷。':inbox):''
+  };
+  const result=reply(examTemplate.replace(/\{\{(\w+)\}\}/g,(_,k)=>String(values[k]).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')),'text/html');
+  result.headers.set('Content-Security-Policy',headers['Content-Security-Policy'].replace("connect-src 'self'","connect-src 'self' https://qiuzhencourse.github.io"));
+  return result;
+}
+async function examToken(secret){
+  requireThat(secret,503,'考试仓库尚未授权。');
+  const {id,key}=JSON.parse(secret);
+  const part=o=>url64(enc.encode(JSON.stringify(o)));
+  const message=part({alg:'RS256',typ:'JWT'})+'.'+part({iat:now()-60,exp:now()+480,iss:id});
+  const signer=await crypto.subtle.importKey('pkcs8',decode(key),{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['sign']);
+  const jwt=message+'.'+url64(new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',signer,enc.encode(message))));
+  const headers={'User-Agent':'Middle101-Exams',Authorization:'Bearer '+jwt,Accept:'application/vnd.github+json','Content-Type':'application/json'};
+  const installation=await githubRequest(API+'/repos/'+examRepo+'/installation',{headers},'验证考试仓库');
+  requireThat(installation.ok,403,'请检查考试仓库的专用应用安装状态。');
+  const app=await installation.json();
+  requireThat(app.account?.login==='QiuzhenCourse' && app.repository_selection==='selected',403,'请仅授权考试仓库。');
+  const token=await githubRequest(API+'/app/installations/'+app.id+'/access_tokens',{headers,method:'POST',
+    body:JSON.stringify({repository_ids:[1515206887],permissions:{contents:'write'}})},'申请考试发布授权');
+  requireThat(token.ok,403,'考试仓库未授予内容写入权限。');
+  return (await token.json()).token;
+}
+async function sendPaper(token,id,record,content){
+  const base=API+'/repos/'+examRepo+'/git/';
+  async function call(path,method='GET',data){
+    const r=await githubRequest(base+path,{method,headers:{'User-Agent':'Middle101-Exams',Authorization:'Bearer '+token,
+      Accept:'application/vnd.github+json','Content-Type':'application/json'},body:data?JSON.stringify(data):undefined},'提交试卷');
+    requireThat(r.ok,502,'GitHub 未能完成发布，请核对仓库或重试。');
+    return r.json();
+  }
+  const head=(await call('ref/heads/main')).object.sha;
+  const snapshot=await call('trees/'+head+'?recursive=1');
+  requireThat(!snapshot.truncated,409,'请核对考试目录。');
+  const stem='public/26fall/'+id;
+  const files=[{path:stem+'.ipynb',content}];
+  if(record.inbox)files.push({path:stem+'.json',content:JSON.stringify({hash:record.hash,uploadUrl:record.inbox})});
+  const entries=files.map(file=>({...file,type:'blob',mode:'100644'}));
+  const tree=await call('trees','POST',{base_tree:snapshot.sha,tree:entries});
+  if(snapshot.sha===tree.sha)return head;
+  requireThat(!snapshot.tree.some(f=>files.some(x=>x.path===f.path)),409,'公开目录中已有其他版本，已停止覆盖。');
+  const commit=await call('commits','POST',{tree:tree.sha,parents:[head],message:'Publish 26fall '+id+' · '+record.hash.slice(0,12)});
+  await call('refs/heads/main','PATCH',{sha:commit.sha,force:false});
+  return commit.sha;
+}
+
+async function validateQuiz(data) {
   const {filename, content, previous} = data;
   requireThat(typeof filename === 'string' && /\.ipynb$/i.test(filename),400,'请选择 .ipynb 试卷文件。');
   validateBody('quiz-02.ipynb',content);
@@ -239,6 +378,12 @@ async function uploadQuiz(data, env) {
         (c.execution_count === null || Number.isInteger(c.execution_count))))),400,'试卷格式不完整，请用 Jupyter 重新保存后上传。');
   const digest = await crypto.subtle.digest('SHA-256',enc.encode(content));
   const version = Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+  return version;
+}
+
+async function uploadQuiz(data,env){
+  const {content,previous}=data;
+  const version=await validateQuiz(data);
   return publication(env).fetch('https://quiz.internal/file',{
     method:'PUT', body:JSON.stringify({previous,version,content})
   });
@@ -312,6 +457,9 @@ async function handle(req,env) {
   if(req.method==='GET' && ['/publish','/logout'].includes(path))return reply(panel,'text/html');
   requireThat(ready,503,'教师授权服务尚未配置完成。学生本地保存不受影响。');
   const key=await crypto.subtle.importKey('raw',decode(env.SESSION_KEY),'AES-GCM',false,['encrypt','decrypt']);
+  if(req.method==='GET' && path==='/exam-ui.js')return reply(examScript,'application/javascript');
+  const manage=path.match(examPath);
+  if(req.method==='GET' && manage)return examPage(req,env,key,manage[1],manage[2],query.get('download')==='1');
   if(req.method==='GET' && [QUIZ+'/preview',QUIZ+'/upload',QUIZ+'/withdraw'].includes(path)) {
     return manageQuiz(req,env,key,origin,query,path.split('/').pop());
   }
@@ -365,6 +513,10 @@ async function handle(req,env) {
     requireThat(user.id===session.id,403,'GitHub 账号已切换，请重新登录。');
     if(path==='/api/me')return json({login:user.login,csrf:session.csrf,exp:session.exp});
     requireThat(data.csrf===session.csrf,403,'请重新打开发布窗口。');
+    const exam=path.match(examAction);
+    if(exam)return draftObject(env,exam[1]).fetch('https://quiz.internal/draft',{
+      method:'POST',body:JSON.stringify({id:exam[1],action:exam[2],data})
+    });
     if(path==='/api/quiz-02')return uploadQuiz(data,env);
     if(path==='/api/quiz-02/withdraw') {
       requireThat(typeof data.previous === 'string' && data.previous,400,'请刷新页面并核对要撤回的试题。');

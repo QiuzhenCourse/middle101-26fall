@@ -1,0 +1,73 @@
+'use strict';
+const $ = s=>document.querySelector(s);
+const model = $('#manager').dataset;
+const progress = $('#progress'), message = $('#message');
+const show = text=>{progress.textContent=text};
+const actions = [...document.querySelectorAll('button,input')];
+function busy(b) {for (const a of actions) a.disabled=b}
+async function post(action,extra) {
+  const r=await fetch('/api/exam/'+model.id+'/'+action,{
+    method:'POST',headers:{'Content-Type':'application/json','X-Middle101':'1'},
+    body:JSON.stringify({previous:model.revision,csrf:model.csrf,...extra}),signal:AbortSignal.timeout(60000)
+  });
+  const data=await r.json();
+  if(!r.ok)throw Error(data.message||'操作失败，请重新打开窗口核对。');
+  return data;
+}
+$('#upload').onsubmit=async e=>{
+  e.preventDefault();
+  const f=$('#file').files[0];
+  if(!f || f.size>5242880 || !/\.ipynb$/i.test(f.name)) {
+    message.textContent='请选择不超过 5 MiB 的 .ipynb 文件。';return;
+  }
+  busy(true);message.textContent='';show('正在校验并私下暂存试卷…');
+  try {
+    const content=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer());
+    await post('draft',{filename:f.name,content,inbox:$('#inbox').value.trim()});
+    location.replace('preview');
+  } catch(e){busy(false);show('');message.textContent=e.message}
+};
+$('#release').onclick=()=>$('dialog').showModal();
+$('#cancel').onclick=()=>$('dialog').close();
+const hex=bytes=>Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+async function verify() {
+  busy(true);message.textContent='';
+  const until=Date.now()+120000;
+  const stem='https://qiuzhencourse.github.io/middle101-exams/26fall/'+model.id;
+  const get=async suffix=>{
+    const response=await fetch(stem+suffix+'?check='+crypto.randomUUID(),{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(9000)});
+    if(!response.ok) throw Error();
+    return response;
+  };
+  do {
+    show('已提交 GitHub，正在核验公开地址… 已用 '+Math.round((Date.now()-model.start)/1000)+' 秒');
+    try {
+      const bytes=await (await get('.ipynb')).arrayBuffer();
+      if(hex(await crypto.subtle.digest('SHA-256',bytes))===model.hash) {
+        if(model.id.startsWith('quiz-')){
+          const receipt=await (await get('.json')).json();
+          if(receipt.hash!==model.hash || receipt.uploadUrl!==$('#inbox').value) throw Error();
+        }
+        $('#stage').textContent='试题已公开，文件校验通过。';
+        show('请通知学生刷新页面。'+(model.phase==='new'?'本次发布用时 '+((Date.now()-model.start)/1000).toFixed(1)+' 秒。':''));
+        busy(false);return;
+      }
+    } catch {}
+    await new Promise(r=>setTimeout(r,2500));
+  }while(Date.now()<until);
+  show('尚未核实公开文件。请稍后点击「重新检查」，无需重复发布。');
+  busy(false);
+}
+$('#check').onclick=verify;
+$('#confirm').onclick=async ()=>{
+  $('dialog').close();
+  model.start=Date.now();busy(true);message.textContent='';show('正在提交试卷到独立考试仓库…');
+  try{
+    await post('release',{});
+    $('#upload').hidden=true;$('#release').hidden=true;$('#check').hidden=false;
+    $('#stage').textContent='试卷已提交，等待网站部署。';model.phase='new';await verify();
+  }catch(e){
+    show('');message.textContent=e.message+' 请刷新本窗口核对状态。';busy(false);
+  }
+};
+if(model.phase==='sent')verify();
