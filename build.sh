@@ -45,7 +45,11 @@ script = """<script id="course-redirect">
     if (original) sessionStorage.setItem(key, '1');
     original ||= sessionStorage.getItem(key) === '1';
   } catch {}
-  if (!original) {
+  // Coursework is shared by teachers and students. The original tab is
+  // still needed for teacher authorization and local JupyterLite documents.
+  const coursework = url.pathname.startsWith('/REPO/coursework/');
+  if (!original || coursework) {
+    if (coursework) url.searchParams.delete('original');
     url.hostname = 'qiuzhencourse.github.io';
     location.replace(url.href);
     return;
