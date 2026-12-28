@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f8f6ef">
   <title>课后作业以及考试 · 101 怀柔示范班</title>
   <link rel="stylesheet" href="../style.css?v=b9d5031dda9f">
-  <link rel="stylesheet" href="coursework.css?v=e893c2637c82">
+  <link rel="stylesheet" href="coursework.css?v=456e43bf0260">
   <script src="coursework.js?v=81d359dcfc96" defer></script>
   <script type="module" src="../lite/teacher-ui.js?v=943426ffc2ff"></script>
 </head>
@@ -38,18 +38,20 @@
         <article class="coursework-item" id="quiz-02">
           <h3>第二次测试 · 计算机编程基础</h3>
           <p>共 19 题，满分 100 分，考试时间 60 分钟。<span role="status">试题尚未发布。</span></p>
-          <div class="lesson-actions">
-            <button class="button button-disabled" disabled>下载试题</button>
-            <button class="button button-disabled" disabled>用 JupyterLite 打开</button>
-            <button class="button button-disabled" disabled>前往上传页</button>
-          </div>
-          <template data-teacher-only>
-            <div class="quiz-teacher" role="group" aria-label="教师操作">
-              <strong>教师操作</strong>
-              <button class="button button-primary" type="button" data-operation="upload">上传试题</button>
-              <button class="button button-disabled" type="button" data-operation="withdraw" disabled>撤回试题</button>
+          <div class="quiz-actions">
+            <div class="lesson-actions">
+              <button class="button button-disabled" disabled>下载试题</button>
+              <button class="button button-disabled" disabled>用 JupyterLite 打开</button>
+              <button class="button button-disabled" disabled>前往上传页</button>
             </div>
-          </template>
+            <template data-teacher-only>
+              <div class="quiz-teacher" role="group" aria-label="教师操作">
+                <strong>教师操作</strong>
+                <button class="button button-primary" type="button" data-operation="upload">上传试题</button>
+                <button class="button button-disabled" type="button" data-operation="withdraw" disabled>撤回试题</button>
+              </div>
+            </template>
+          </div>
         </article>
       </div>
     </section>

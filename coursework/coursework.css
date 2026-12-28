@@ -53,7 +53,8 @@
   color: var(--muted);
 }
 
-.coursework-item .lesson-actions {
+.coursework-item > .lesson-actions,
+.quiz-actions {
   margin-top: .65rem;
 }
 
@@ -92,14 +93,29 @@
   cursor: not-allowed;
 }
 
+.quiz-actions {
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .85rem 1rem;
+}
+
 .quiz-teacher {
   display: flex;
   flex-wrap: wrap;
   gap: .6rem;
   align-items: center;
-  margin-top: 1rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--border);
+  padding-inline-start: 1rem;
+  border-inline-start: 1px solid #bcc8bf;
+}
+
+@container (max-width: 46rem) {
+  .quiz-teacher {
+    flex-basis: 100%;
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
 }
 
 .quiz-teacher strong {
