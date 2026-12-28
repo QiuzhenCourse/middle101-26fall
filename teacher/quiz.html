@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第二次测试 · 教师管理</title>
+  <style>
+    * { box-sizing:border-box }
+    body { margin:0; font:1rem/1.65 system-ui,sans-serif; color:#173b36; background:#f7f8f5 }
+    main { max-width:48rem; margin:2.5rem auto; padding:0 1rem }
+    nav, .actions { display:flex; gap:1rem; justify-content:space-between; align-items:center; flex-wrap:wrap }
+    a, button { color:#08695e; font:inherit; cursor:pointer }
+    h1 { margin:.85rem 0 .2rem; font-size:1.65rem }
+    form, details { border:1px solid #cedbd4; background:white; border-radius:.7rem; padding:1.2rem; margin:1rem 0 }
+    p { margin:.25rem 0 .75rem }
+    input { display:block; width:100%; margin:.7rem 0; font:inherit }
+    button { border:0; padding:0; background:transparent }
+    button[type=submit] { background:#0a685a; color:white; font-weight:600; padding:.55rem 1.1rem; border-radius:.4rem }
+    button:disabled { cursor:wait; opacity:.6 }
+    summary { cursor:pointer; font-weight:600 }
+    pre { white-space:pre-wrap; overflow-wrap:anywhere; font: .95rem/1.65 ui-monospace,monospace }
+    #message:not(:empty) { margin-top:.75rem; color:#a02918 }
+    small { color:#52635f }
+  </style>
+  <script src="quiz.js" defer></script>
+</head>
+<body>
+  <main>
+    <nav><a href="https://qiuzhencourse.github.io/middle101-26fall/coursework/">← 返回作业与考试</a>
+      <span>教师 {{login}}　<button id="logout" type="button">退出登录</button></span></nav>
+    <h1>第二次测试 · 试题管理</h1>
+    <p>{{state}}</p>
+    <form id="upload" data-csrf="{{csrf}}" data-version="{{version}}">
+      <label for="file"><strong>选择试卷</strong>（<code>.ipynb</code>，最大 5 MiB）</label>
+      <input id="file" type="file" accept=".ipynb" required>
+      <p>上传成功后立即向学生开放。再次上传会替换当前试题，请先核对文件。</p>
+      <div class="actions"><button type="submit">{{label}}</button><small role="status" id="progress"></small></div>
+      <div id="message" role="alert"></div>
+    </form>
+    <details {{visibility}}>
+      <summary>{{previewLabel}}</summary>
+      <p><a href="?download=1">下载这份试题</a></p>
+      <pre>{{preview}}</pre>
+    </details>
+  </main>
+</body>
+</html>

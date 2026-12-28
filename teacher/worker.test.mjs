@@ -2,8 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const code=readFileSync(new URL('worker.mjs',import.meta.url),'utf8').replace(/^import .*?;$/gm,'');
-const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+const code=readFileSync(new URL('worker.mjs',import.meta.url),'utf8').replace(
+  /^import (\w+) from '([^']+)';$/gm, (_, name, path) =>
+    'const '+name+'='+JSON.stringify(readFileSync(new URL(path, import.meta.url),'utf8'))+';'
+);
+const {default:worker, QuizPublication}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
 const env={CLIENT_ID:'fixture',CLIENT_SECRET:'test',SESSION_KEY:Buffer.alloc(32,11).toString('base64')};
 const base='https://test.example.com';
 const gh='/repos/QiuzhenPython/middle101-26fall';
@@ -71,6 +74,58 @@ test('login, authorization, optimistic concurrency and explicit publication',asy
   assert.equal(posted,0);
   assert.equal((await post('commit',valid)).status,200);
   assert.equal((await post('commit',valid)).status,409);
+  assert.equal(posted,1);
+
+  const kv = new Map();
+  kv.put = kv.set;
+  const store = new QuizPublication({storage:{kv,transactionSync:fn=>fn()}},
+    {QUIZ_02_INBOX:'https://send2me.cn/fixture'});
+  env.QUIZ_PUBLICATION = {
+    idFromName: name=>name,
+    get: () => ({fetch:(url,opts)=>store.fetch(new Request(url,opts))})
+  };
+  const quiz = '/exams/quiz-02';
+  const status = async () => (await request(quiz+'/status')).json();
+  const file = () => request(quiz+'/file');
+  const preview = () => request(quiz+'/preview',{headers:{Cookie:cookie(finish)}});
+  assert.equal((await request(quiz+'/preview')).status,303);
+  assert.equal((await request(quiz+'/preview?download=1')).status,303);
+  assert.match(await (await preview()).text(),/上传试题/);
+  const upload = {csrf:me.csrf, previous:null, filename:'试卷.ipynb',
+    content:JSON.stringify({nbformat:4,nbformat_minor:5,metadata:{},
+      cells:[{cell_type:'markdown',source:['<b>第一稿</b>'],metadata:{}}]})};
+  assert.equal((await post('quiz-02',upload,'')).status,401);
+  assert.equal((await post('quiz-02',{...upload,csrf:''})).status,403);
+  assert.equal((await post('quiz-02',upload,cookie(finish),'https://other.example')).status,403);
+  write=false;
+  assert.equal((await post('quiz-02',upload)).status,403);
+  assert.equal((await preview()).status,403);
+  write=true;
+  for (const bad of [{content:'{}'},{filename:'题目.md'},{content:'invalid'}]) {
+    assert.equal((await post('quiz-02',{...upload,...bad})).status,400);
+  }
+  t.mock.method(Date,'now',()=>Date.parse('2030-01-01T00:00:00Z'));
+  assert.deepEqual(await status(),{available:false});
+  assert.equal((await file()).status,404);
+  Date.now.mock.restore();
+
+  const initial=await post('quiz-02',upload);
+  assert.equal(initial.status,200);
+  const {version}=await initial.json();
+  assert.match(version,/^[\da-f]{64}$/);
+  const released=await status();
+  assert.equal(released.available,true);
+  assert.equal(released.version,version);
+  assert.match(released.uploadUrl,/^https:\/\/send2me\.cn\//);
+  assert.equal(await (await file()).text(),upload.content);
+  assert.match(await (await preview()).text(),/&lt;b&gt;第一稿/);
+  assert.equal((await post('quiz-02',upload)).status,200);
+  const revision={...upload,previous:version,content:upload.content.replace('第一稿','第二稿')};
+  assert.equal((await post('quiz-02',revision)).status,200);
+  assert.notEqual((await status()).version,version);
+  assert.equal((await post('quiz-02',{...upload,previous:version})).status,409);
+  assert.equal((await post('quiz-02',{...revision,content:'{}'})).status,400);
+  assert.equal(await (await file()).text(),revision.content);
   assert.equal(posted,1);
   const signout=await post('logout');
   assert.match(signout.headers.getSetCookie()[0],/Max-Age=0/);

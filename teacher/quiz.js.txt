@@ -1,0 +1,63 @@
+'use strict';
+
+const form = document.getElementById('upload');
+const fileInput = document.getElementById('file');
+const message = document.getElementById('message');
+const progress = document.getElementById('progress');
+const logout = document.getElementById('logout');
+const submit = form.querySelector('button[type=submit]');
+
+async function post(action, data) {
+  const response = await fetch('/api/' + action, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-Middle101': '1'},
+    body: JSON.stringify(data),
+    signal: AbortSignal.timeout(60000)
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.message || '请刷新页面后重试。');
+  return result;
+}
+
+function busy(value) {
+  for (const control of [fileInput, submit, logout]) control.disabled = value;
+}
+
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  const file = fileInput.files[0];
+  if (!file || submit.disabled) return;
+  if (!/\.ipynb$/i.test(file.name) || file.size > 5 * 1024 * 1024) {
+    message.textContent = '请选择不超过 5 MiB 的 .ipynb 文件。';
+    return;
+  }
+  busy(true);
+  progress.textContent = '正在验证并发布试题…';
+  message.textContent = '';
+  try {
+    const content = new TextDecoder('utf-8', {fatal:true}).decode(await file.arrayBuffer());
+    await post('quiz-02', {
+      csrf: form.dataset.csrf, previous: form.dataset.version || null, filename: file.name, content
+    });
+    progress.textContent = '上传成功，学生已可下载。';
+    location.replace(location.pathname);
+  } catch (error) {
+    progress.textContent = '';
+    message.textContent = error.name === 'Error' ? error.message : '未能确认发布结果，请刷新页面核对当前试题。';
+    busy(false);
+  }
+});
+
+logout.onclick = async () => {
+  busy(true);
+  try {
+    await post('logout', {});
+    location.replace(document.querySelector('nav a').href);
+  } catch {
+    message.textContent = '退出失败，请重试。';
+    busy(false);
+  }
+};
+window.addEventListener('pageshow', event => {
+  if (event.persisted) location.reload();
+});

@@ -1,5 +1,7 @@
 import panel from './panel.html';
 import client from './panel.js.txt';
+import quizPage from './quiz.html';
+import quizClient from './quiz.js.txt';
 
 const COURSE = 'https://qiuzhenpython.github.io/middle101-26fall/';
 const REPO = 'QiuzhenPython/middle101-26fall';
@@ -131,13 +133,11 @@ function validateBody(path,text) {
 }
 
 
-// The public Pages build contains only the release UI, never the examination.
 const QUIZ = '/exams/quiz-02';
-const RELEASE = Date.parse('2026-12-28T19:00:00+08:00');
 const QUIZ_HASH = '4a3b16582a70a5161fb2990dfeb5e715a5b3ebc77cd5b63f5adcb06a6407e6d6';
 const COURSE_ORIGIN = 'https://qiuzhencourse.github.io';
 
-async function quizContent(env) {
+async function privateDraft(env) {
   const parts = [env.QUIZ_02_1, env.QUIZ_02_2, env.QUIZ_02_3, env.QUIZ_02_4];
   requireThat(parts.every(part => typeof part === 'string' && part.length),503,'试卷暂时不可用。');
   const text = parts.join('');
@@ -147,49 +147,117 @@ async function quizContent(env) {
   return text;
 }
 
-function quizFile(text, publicFile) {
+function quizFile(text) {
   const response = reply(text,'application/x-ipynb+json');
   response.headers.set('Content-Disposition','attachment; filename="quiz-02.ipynb"');
-  if (publicFile) response.headers.set('Access-Control-Allow-Origin', COURSE_ORIGIN);
   return response;
 }
 
-async function publicQuiz(path, env) {
-  const remaining = RELEASE - Date.now();
-  if (path === QUIZ + '/status') {
-    const data = remaining > 0
-      ? {available:false, retryAfterMs:remaining}
-      : {available:true, title:'《计算机编程基础》小测 2', description:'共 19 题，满分 100 分，考试时间 60 分钟。'};
-    const response = json(data);
-    response.headers.set('Access-Control-Allow-Origin', COURSE_ORIGIN);
-    return response;
+// Only the teacher API can send a write to this private binding. Read the
+// revision and replace both keys in one transaction, even across simultaneous uploads.
+export class QuizPublication {
+  constructor(ctx,env) {
+    this.storage = ctx.storage;
+    this.inbox = env.QUIZ_02_INBOX;
   }
-  requireThat(remaining <= 0,404,'试卷尚未开放。');
-  return quizFile(await quizContent(env),true);
+
+  async fetch(request) {
+    const {kv} = this.storage;
+    if (request.method === 'PUT') {
+      if (!this.inbox?.startsWith('https://send2me.cn/')) {
+        return json({message:'收件箱配置不可用，请联系课程管理员。'},503);
+      }
+      const {previous, version, content} = await request.json();
+      const updated = this.storage.transactionSync(() => {
+        const current = kv.get('version') ?? null;
+        if (current === version) return true;
+        if (current !== previous) return false;
+        kv.put('file', content);
+        kv.put('version', version);
+        return true;
+      });
+      return updated ? json({version}) : json({message:'试题刚刚有更新，请刷新页面核对后再上传。'},409);
+    }
+    const version = kv.get('version');
+    if (new URL(request.url).pathname === '/status') {
+      return json(version ? {available:true, version, uploadUrl:this.inbox} : {available:false});
+    }
+    if (!version) return reply('试题尚未上传。','text/plain',404);
+    const file = quizFile(kv.get('file'));
+    file.headers.set('X-Quiz-Version',version);
+    return file;
+  }
 }
 
-async function previewQuiz(req,env,key,origin,query) {
-  let user;
+function publication(env) {
+  const binding = env.QUIZ_PUBLICATION;
+  return binding.get(binding.idFromName('quiz-02'));
+}
+
+async function publicQuiz(path, env) {
+  const response = await publication(env).fetch('https://quiz.internal'+path.slice(QUIZ.length));
+  const result = new Response(response.body, response);
+  result.headers.set('Access-Control-Allow-Origin', COURSE_ORIGIN);
+  return result;
+}
+
+async function uploadQuiz(data, env) {
+  const {filename, content, previous} = data;
+  requireThat(typeof filename === 'string' && /\.ipynb$/i.test(filename),400,'请选择 .ipynb 试卷文件。');
+  validateBody('quiz-02.ipynb',content);
+  const nb = JSON.parse(content);
+  const spec = nb.metadata.kernelspec;
+  const language = spec?.language || nb.metadata.language_info?.name || spec?.name || 'python';
+  requireThat(/^python(?:[0-9.]+)?$/i.test(language),400,'请选择使用 Python 的试卷。');
+  requireThat(Number.isInteger(nb.nbformat_minor) && nb.nbformat_minor >= 0 &&
+    !Array.isArray(nb.metadata) && typeof nb.metadata === 'object' &&
+    nb.cells.every(c => c.metadata && typeof c.metadata === 'object' && !Array.isArray(c.metadata) &&
+      [].concat(c.source).every(line => typeof line === 'string') &&
+      (c.cell_type !== 'code' || (Array.isArray(c.outputs) &&
+        (c.execution_count === null || Number.isInteger(c.execution_count))))),400,'试卷格式不完整，请用 Jupyter 重新保存后上传。');
+  const digest = await crypto.subtle.digest('SHA-256',enc.encode(content));
+  const version = Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+  return publication(env).fetch('https://quiz.internal/file',{
+    method:'PUT', body:JSON.stringify({previous,version,content})
+  });
+}
+
+async function manageQuiz(req,env,key,origin,query) {
+  let session, user;
   try {
-    const session = await read(req,key,'m101');
+    session = await read(req,key,'m101');
     user = await identity(session.token);
     requireThat(user.id === session.id,403,'教师账号已切换。');
   } catch (error) {
     if (error.status !== 401) throw error;
     return redirect(origin+'/login?preview=quiz-02&nonce='+crypto.randomUUID());
   }
-  const text = await quizContent(env);
-  if (query.get('download') === '1') return quizFile(text,false);
-  const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-  const cells = JSON.parse(text).cells.map(cell => escape([].concat(cell.source).join(''))).join('\n\n');
-  return reply(`<!doctype html><html lang="zh-CN"><meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>小测 2 · 教师预览</title>
-    <style>body{max-width:54rem;padding:1rem;margin:auto;line-height:1.65;font-family:system-ui;color:#203b34}
-    a{color:#135f50}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:1rem/1.7 system-ui}</style>
-    <h1>小测 2 · 教师预览</h1><p>学生开放时间为北京时间 2026 年 12 月 28 日 19:00。</p>
-    <a href="?download=1">下载试卷</a>　<a href="https://qiuzhencourse.github.io/middle101-26fall/coursework/">返回课程页</a>
-    <pre>${cells}</pre></html>`,'text/html');
+  const response = await publication(env).fetch('https://quiz.internal/file');
+  requireThat(response.ok || response.status === 404,503,'暂时无法读取试题，请稍后重试。');
+  const published = response.ok;
+  let content;
+  if (published) {
+    content = await response.text();
+  } else if (env.QUIZ_02_1) {
+    // The previously staged draft is accessible only to an authenticated teacher.
+    content = await privateDraft(env);
+  }
+  if (query.get('download') === '1') {
+    requireThat(content,404,'尚未上传试题。');
+    return quizFile(content);
+  }
+  const preview = content ? JSON.parse(content).cells.map(cell=>[].concat(cell.source).join('')).join('\n\n') : '';
+  const values = {
+    login:user.login, csrf:session.csrf, version:response.headers.get('X-Quiz-Version') || '',
+    state:published ? '试题已发布，学生可以下载和作答。' : '试题尚未发布，学生端的三个按钮均已停用。',
+    label:published ? '上传并替换试题' : '上传试题',
+    visibility:content ? '' : 'hidden',
+    previewLabel:published ? '查看已发布的试题' : '查看原暂存稿（仅教师可见）',
+    preview
+  };
+  const html = quizPage.replace(/\{\{(\w+)\}\}/g,(_,name)=>String(values[name])
+    .replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'));
+  return reply(html,'text/html');
 }
 
 async function handle(req,env) {
@@ -197,11 +265,12 @@ async function handle(req,env) {
   const ready=Boolean(env.SESSION_KEY && env.CLIENT_ID && env.CLIENT_SECRET);
   if(req.method==='GET' && [QUIZ+'/status',QUIZ+'/file'].includes(path))return publicQuiz(path,env);
   if(req.method==='GET' && path==='/health')return json({ready});
+  if(req.method==='GET' && path===QUIZ+'/quiz.js')return reply(quizClient,'application/javascript');
   if(req.method==='GET' && path==='/panel.js')return reply(client,'application/javascript');
   if(req.method==='GET' && ['/publish','/logout'].includes(path))return reply(panel,'text/html');
   requireThat(ready,503,'教师授权服务尚未配置完成。学生本地保存不受影响。');
   const key=await crypto.subtle.importKey('raw',decode(env.SESSION_KEY),'AES-GCM',false,['encrypt','decrypt']);
-  if(path===QUIZ+'/preview' && req.method==='GET')return previewQuiz(req,env,key,origin,query);
+  if(path===QUIZ+'/preview' && req.method==='GET')return manageQuiz(req,env,key,origin,query);
   if(path==='/login' && req.method==='GET') {
     const nonce=query.get('nonce');
     requireThat(/^[0-9a-f-]{36}$/.test(nonce||''),400,'请从课程网站点击教师登录。');
@@ -248,6 +317,7 @@ async function handle(req,env) {
     requireThat(user.id===session.id,403,'GitHub 账号已切换，请重新登录。');
     if(path==='/api/me')return json({login:user.login,csrf:session.csrf,exp:session.exp});
     requireThat(data.csrf===session.csrf,403,'请重新打开发布窗口。');
+    if(path==='/api/quiz-02')return uploadQuiz(data,env);
     await version(session.token,data.path,data.sha);
     if(path==='/api/check')return json({ok:true});
     if(path==='/api/commit') {

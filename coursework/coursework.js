@@ -64,11 +64,7 @@ function showReleases(list, entries, emptyMessage, sharedUpload) {
   const cards = entries.map((entry) => {
     const card = releaseCard(entry);
     const actions = actionsFor(card);
-    if (entry.id === "quiz-02" && !entry.notebook) {
-      const download = button("下载试卷", quizService + "/file", true);
-      download.download = "quiz-02.ipynb";
-      actions.append(download, button("用 JupyterLite 打开", "../lite/lab/index.html?exam=quiz-02"));
-    } else if (entry.notebook) {
+    if (entry.notebook) {
       const download = button("下载题目", "materials/" + encodeURIComponent(entry.notebook), true);
       download.download = entry.notebook;
       actions.append(download);
@@ -84,7 +80,8 @@ function showReleases(list, entries, emptyMessage, sharedUpload) {
     if (!actions.hasChildNodes()) actions.remove();
     return card;
   });
-  list.replaceChildren(...cards);
+  if (list === exams) list.append(...cards);
+  else list.replaceChildren(...cards);
 }
 
 function showUploads(list, catalog) {
@@ -92,11 +89,7 @@ function showUploads(list, catalog) {
   if (catalog.uploadUrl) {
     entries.push({ id: "shared-upload", title: "统一收件箱", uploadUrl: catalog.uploadUrl });
   }
-  if (entries.length === 0) {
-    resetWithMessage(list, "暂未开放上传。收件箱开放后，入口会显示在这里。");
-    return;
-  }
-  list.replaceChildren(...entries.map((entry) => {
+  list.prepend(...entries.map((entry) => {
     const card = releaseCard(entry);
     card.id = entry.id;
     actionsFor(card).append(entry.expired
@@ -109,35 +102,65 @@ function showUploads(list, catalog) {
   if (current) document.getElementById(current.id).scrollIntoView();
 }
 
-// Only the service clock can release the exam. Recheck open pages at the deadline.
-async function checkQuiz(catalog) {
-  let retry = 30000;
-  try {
-    const response = await fetch(quizService + "/status", {
-      credentials: "omit", cache: "no-store", signal: AbortSignal.timeout(12000)
-    });
-    if (!response.ok) throw new Error("Exam status unavailable");
-    const status = await response.json();
-    if (status.available === true) {
-      const entry = {id: "quiz-02", title: status.title, description: status.description};
-      showReleases(exams, [...catalog.exams, entry], "", catalog.uploadUrl);
-      return;
-    }
-    if (status.retryAfterMs > 0) retry = Math.min(status.retryAfterMs + 250, 300000);
-  } catch {
-    // The scheduled mirror is published only after the worker releases the file.
-    try {
-      const response = await fetch("catalog.json", {cache:"no-store", signal:AbortSignal.timeout(12000)});
-      const latest = await response.json();
-      if (latest.exams.some(item => item.id === "quiz-02" && item.notebook === "quiz-02.ipynb")) {
-        showReleases(exams, latest.exams, "", latest.uploadUrl);
-        return;
-      }
-    } catch {
-      // Leave the existing catalog visible until the next check.
-    }
+const quiz = document.getElementById("quiz-02");
+let activeVersion = "";
+let checking = false;
+let nextCheck;
+
+async function readQuizStatus(url) {
+  const response = await fetch(url, {
+    credentials: "omit", cache: "no-store", signal: AbortSignal.timeout(6000)
+  });
+  if (!response.ok) throw new Error("暂时无法查询试题。");
+  const data = await response.json();
+  if (data.available === false) return null;
+  if (data.available !== true || !/^[a-f0-9]{64}$/.test(data.version) ||
+      new URL(data.uploadUrl).origin !== "https://send2me.cn") {
+    throw new Error("试题发布信息不完整。");
   }
-  setTimeout(() => checkQuiz(catalog), retry);
+  return data;
+}
+
+function enableQuiz(data, mirror) {
+  const versionKey = data.version + (mirror ? "-mirror" : "");
+  if (activeVersion === versionKey) return;
+  const actions = quiz.querySelector(".lesson-actions");
+  if (uploads) {
+    actions.replaceChildren(button("打开坚果云收件箱", data.uploadUrl, true));
+  } else {
+    const file = mirror ? "materials/quiz-02.ipynb?v=" + data.version : quizService + "/file";
+    const download = button("下载试题", file, true);
+    download.download = "quiz-02.ipynb";
+    const query = new URLSearchParams({exam: "quiz-02", v: data.version});
+    if (mirror) query.set("mirror", "1");
+    actions.replaceChildren(download,
+      button("用 JupyterLite 打开", "../lite/lab/index.html?" + query),
+      button("前往上传页", "upload.html#quiz-02"));
+  }
+  activeVersion = versionKey;
+  quiz.querySelector('[role="status"]').textContent = mirror ? "当前使用课程站备份。" : "";
+}
+
+async function checkQuiz() {
+  if (checking || document.hidden) return;
+  clearTimeout(nextCheck);
+  checking = true;
+  const state = quiz.querySelector('[role="status"]');
+  try {
+    const data = await readQuizStatus(quizService + "/status");
+    if (data) enableQuiz(data, false);
+    else if (!activeVersion) state.textContent = "试题尚未发布。";
+  } catch {
+    // The site can mirror only versions already published by the teacher.
+    if (!activeVersion || activeVersion.endsWith("-mirror")) {
+      const backup = await readQuizStatus("quiz-02.json").catch(() => null);
+      if (backup) enableQuiz(backup, true);
+      else state.textContent = "暂时无法确认是否已发布，正在重试。";
+    }
+  } finally {
+    checking = false;
+    nextCheck = setTimeout(checkQuiz, activeVersion ? 30000 : 6000);
+  }
 }
 
 async function renderCoursework() {
@@ -146,14 +169,22 @@ async function renderCoursework() {
     if (!response.ok) throw new Error("Catalog request failed");
     const catalog = await response.json();
     if (homework) showReleases(homework, catalog.homework, "暂无已发布的课后作业。", catalog.uploadUrl);
-    if (exams) showReleases(exams, catalog.exams, "暂无已发布的考试。", catalog.uploadUrl);
-    if (exams && !catalog.exams.some(entry => entry.id === "quiz-02")) checkQuiz(catalog);
+    if (exams && catalog.exams.length) showReleases(exams, catalog.exams, "", catalog.uploadUrl);
     if (uploads) showUploads(uploads, catalog);
   } catch {
-    for (const list of [homework, exams, uploads].filter(Boolean)) {
-      resetWithMessage(list, "暂时无法读取发布目录。请刷新页面重试。", true);
+    if (homework) resetWithMessage(homework, "暂时无法读取作业目录。请刷新页面重试。", true);
+    if (uploads) {
+      const message = document.createElement("p");
+      message.textContent = "暂时无法读取其他收件箱，请刷新页面重试。";
+      uploads.append(message);
     }
   }
 }
 
 renderCoursework();
+if (quiz) {
+  checkQuiz();
+  window.addEventListener("pageshow", checkQuiz);
+  window.addEventListener("focus", checkQuiz);
+  document.addEventListener("visibilitychange", checkQuiz);
+}
