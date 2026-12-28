@@ -131,17 +131,8 @@ teacherControls?.addEventListener("click", event => {
 });
 
 async function readQuizStatus() {
-  const response = await fetch(quizService + "/status", {
-    credentials: "omit", cache: "no-store", signal: AbortSignal.timeout(6000)
-  });
-  if (!response.ok) throw new Error("暂时无法查询试题。");
-  const data = await response.json();
-  if (data.available === false) return null;
-  if (data.available !== true || !/^[a-f0-9]{64}$/.test(data.version) ||
-      new URL(data.uploadUrl).origin !== "https://send2me.cn") {
-    throw new Error("试题发布信息不完整。");
-  }
-  return data;
+  const reader = await import("./quiz-reader.js?v=27cc2af7f525");
+  return reader.readQuizStatus();
 }
 
 function disableQuiz(message) {
@@ -152,16 +143,18 @@ function disableQuiz(message) {
 }
 
 function enableQuiz(data) {
-  if (activeVersion === data.version) return;
+  if (activeVersion === data.version && (uploads ||
+      quizActions.querySelector("a")?.href === data.fileUrl)) return;
   if (uploads) {
     quizActions.replaceChildren(button("打开坚果云收件箱", data.uploadUrl, true));
   } else {
-    const download = button("下载试题", quizService + "/file", true);
+    const download = button("下载试题", data.fileUrl, true);
     download.download = "quiz-02.ipynb";
     const query = new URLSearchParams({exam: "quiz-02", v: data.version});
+    if (data.reader === 1) query.set("reader", "1");
     quizActions.replaceChildren(download,
       button("用 JupyterLite 打开", "../lite/lab/index.html?" + query),
-      button("前往上传页", "upload.html#quiz-02"));
+      button("前往上传页", "upload.html?v=27cc2af7f525#quiz-02"));
   }
   activeVersion = data.version;
   setWithdrawEnabled(true);
@@ -177,7 +170,7 @@ async function checkQuiz() {
     if (data) enableQuiz(data);
     else disableQuiz("试题尚未发布。");
   } catch {
-    disableQuiz("暂时无法确认发布状态，正在重试。");
+    disableQuiz("暂时无法连接考试服务，正在重试。请检查网络或联系老师。");
   } finally {
     checking = false;
     nextCheck = setTimeout(checkQuiz, 5000);

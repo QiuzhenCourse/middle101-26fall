@@ -208,10 +208,9 @@ async function openQuiz(params) {
     return open(filename(revision));
   }
 
-  const url = 'https://middle101-teacher.qiuzhenpython.workers.dev/exams/quiz-02/file';
-  const response = await fetch(url, {credentials:'omit', cache:'no-store', signal:AbortSignal.timeout(20000)});
-  if (!response.ok) throw new Error('试题暂时无法打开，请从课程页重新进入。');
-  const bytes = await response.arrayBuffer();
+  const {readQuizFile} = await import('../coursework/quiz-reader.js?v=27cc2af7f525');
+  const bytes = await readQuizFile(params.get('reader'));
+  if (!bytes) throw new Error('试题尚未发布或已撤回，请从课程页重新进入。');
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
   const hash = Array.from(digest, byte => byte.toString(16).padStart(2,'0')).join('');
   const path = filename(hash);
