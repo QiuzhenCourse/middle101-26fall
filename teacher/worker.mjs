@@ -313,6 +313,7 @@ async function examPage(req,env,key,id,operation,download){
   const preview=content?JSON.parse(content).cells.map(c=>[].concat(c.source).join('')).join('\n\n'):'';
   const values={
     id,login:user.login,csrf:session.csrf,name:title(id),phase,hash,start,revision,filename,preview,inbox,
+    pending:env.EXAM_APP?'hidden':'', disabled:env.EXAM_APP?'':'disabled',
     query:demo?'?exam='+id:'#'+id, demo:demo?'hidden':'',required:demo?'':'required',empty:content?'':'hidden',
     open:operation==='preview'?'open':'', locked:locked?'hidden':'',verifyHidden:locked?'':'hidden',
     state:({empty:'尚未上传试卷。',draft:'已暂存，学生不可见。',sending:'正在提交，请稍后刷新本窗口。',sent:'已提交，请核对公开地址。',uncertain:'提交结果未确认。请点击对外开放重试同一版本，或核对公开地址。'})[phase],

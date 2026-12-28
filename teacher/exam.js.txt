@@ -3,7 +3,7 @@ const $ = s=>document.querySelector(s);
 const model = $('#manager').dataset;
 const progress = $('#progress'), message = $('#message');
 const show = text=>{progress.textContent=text};
-const actions = [...document.querySelectorAll('button,input')];
+const actions = [...document.querySelectorAll('button:enabled,input:enabled')];
 function busy(b) {for (const a of actions) a.disabled=b}
 async function post(action,extra) {
   const r=await fetch('/api/exam/'+model.id+'/'+action,{
@@ -64,7 +64,7 @@ $('#confirm').onclick=async ()=>{
   model.start=Date.now();busy(true);message.textContent='';show('正在提交试卷到独立考试仓库…');
   try{
     await post('release',{});
-    $('#upload').hidden=true;$('#release').hidden=true;$('#check').hidden=false;
+    $('#warning').hidden=true;$('#upload').hidden=true;$('#release').hidden=true;$('#check').hidden=false;
     $('#stage').textContent='试卷已提交，等待网站部署。';model.phase='new';await verify();
   }catch(e){
     show('');message.textContent=e.message+' 请刷新本窗口核对状态。';busy(false);

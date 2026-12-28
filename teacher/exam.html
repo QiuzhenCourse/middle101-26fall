@@ -16,6 +16,7 @@ small{color:#48645c}pre,p{white-space:pre-wrap;overflow-wrap:anywhere}pre{font: 
 <nav><a href="https://qiuzhencourse.github.io/middle101-26fall/coursework/{{query}}">← 返回作业与考试</a><span>教师 {{login}}</span></nav>
 <h1>{{name}} · 试题管理</h1>
 <p id="stage">{{state}}</p>
+<p {{pending}}><strong>独立考试仓库尚未完成发布授权。</strong>可以暂存和预览，授权完成后请重新打开此窗口。</p>
 <p id="message" role="alert"></p>
 <p id="progress" role="status"></p>
 <form id="upload" {{locked}}>
@@ -28,8 +29,8 @@ small{color:#48645c}pre,p{white-space:pre-wrap;overflow-wrap:anywhere}pre{font: 
 <details {{empty}} {{open}}><summary>预览试卷 · {{filename}}</summary>
 <p>{{info}}</p><a href="preview?download=1">下载核对</a><pre>{{preview}}</pre></details>
 <section {{empty}}>
-<p {{locked}}>确认试题不含答案或个人信息后再开放。公开后文件会留在 GitHub 历史中。</p>
-<div class="buttons"><button type="button" id="release" {{locked}}>对外开放</button>
+<p id="warning" {{locked}}>确认试题不含答案或个人信息后再开放。公开后文件会留在 GitHub 历史中。</p>
+<div class="buttons"><button type="button" id="release" {{locked}} {{disabled}}>对外开放</button>
 <button class="alt" type="button" id="check" {{verifyHidden}}>重新检查</button>
 <a id="student" href="https://qiuzhencourse.github.io/middle101-26fall/coursework/{{query}}" target="_blank" rel="noopener">查看学生入口</a></div>
 </section>
