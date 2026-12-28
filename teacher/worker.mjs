@@ -153,12 +153,18 @@ function quizFile(text) {
   return response;
 }
 
-// Only the teacher API can send a write to this private binding. Read the
-// revision and replace both keys in one transaction, even across simultaneous uploads.
+// A version identifies the notebook bytes. A private revision also changes
+// when a teacher withdraws and republishes the same file.
 export class QuizPublication {
   constructor(ctx,env) {
     this.storage = ctx.storage;
     this.inbox = env.QUIZ_02_INBOX;
+  }
+
+  revision() {
+    const {kv} = this.storage;
+    // Previously published notebooks have only a content hash.
+    return kv.get('revision') ?? kv.get('version') ?? null;
   }
 
   async fetch(request) {
@@ -168,23 +174,39 @@ export class QuizPublication {
         return json({message:'收件箱配置不可用，请联系课程管理员。'},503);
       }
       const {previous, version, content} = await request.json();
-      const updated = this.storage.transactionSync(() => {
-        const current = kv.get('version') ?? null;
-        if (current === version) return true;
-        if (current !== previous) return false;
+      const revision = this.storage.transactionSync(() => {
+        if (kv.get('version') === version) return this.revision();
+        if (this.revision() !== previous) return null;
+        const next = crypto.randomUUID();
         kv.put('file', content);
         kv.put('version', version);
+        kv.put('revision', next);
+        return next;
+      });
+      return revision ? json({version,revision}) : json({message:'试题状态已改变，请刷新页面核对后再上传。'},409);
+    }
+    if (request.method === 'DELETE') {
+      const {previous} = await request.json();
+      const closed = this.storage.transactionSync(() => {
+        if (!kv.get('version')) return true;
+        if (this.revision() !== previous) return false;
+        // Keep the teacher's copy private and invalidate every prior management page.
+        kv.delete('version');
+        kv.put('revision', crypto.randomUUID());
         return true;
       });
-      return updated ? json({version}) : json({message:'试题刚刚有更新，请刷新页面核对后再上传。'},409);
+      return closed ? json({available:false}) : json({message:'当前试题已更新，请刷新页面核对后再撤回。'},409);
     }
+    const path = new URL(request.url).pathname;
     const version = kv.get('version');
-    if (new URL(request.url).pathname === '/status') {
+    if (path === '/status') {
       return json(version ? {available:true, version, uploadUrl:this.inbox} : {available:false});
     }
-    if (!version) return reply('试题尚未上传。','text/plain',404);
+    const review = path === '/review';
+    if (!version && !(review && this.revision())) return reply('试题尚未发布。','text/plain',404);
     const file = quizFile(kv.get('file'));
-    file.headers.set('X-Quiz-Version',version);
+    if (version) file.headers.set('X-Quiz-Version',version);
+    if (review) file.headers.set('X-Quiz-Revision',this.revision());
     return file;
   }
 }
@@ -232,11 +254,12 @@ async function manageQuiz(req,env,key,origin,query) {
     if (error.status !== 401) throw error;
     return redirect(origin+'/login?preview=quiz-02&nonce='+crypto.randomUUID());
   }
-  const response = await publication(env).fetch('https://quiz.internal/file');
+  const response = await publication(env).fetch('https://quiz.internal/review');
   requireThat(response.ok || response.status === 404,503,'暂时无法读取试题，请稍后重试。');
-  const published = response.ok;
+  const published = response.headers.has('X-Quiz-Version');
+  const withdrawn = response.ok && !published;
   let content;
-  if (published) {
+  if (response.ok) {
     content = await response.text();
   } else if (env.QUIZ_02_1) {
     // The previously staged draft is accessible only to an authenticated teacher.
@@ -247,12 +270,21 @@ async function manageQuiz(req,env,key,origin,query) {
     return quizFile(content);
   }
   const preview = content ? JSON.parse(content).cells.map(cell=>[].concat(cell.source).join('')).join('\n\n') : '';
+  let state = '试题尚未发布，学生端的三个按钮均已停用。';
+  let previewLabel = '查看原暂存稿（仅教师可见）';
+  if (published) {
+    state = '试题已发布，学生可以下载和作答。';
+    previewLabel = '查看已发布的试题';
+  } else if (withdrawn) {
+    state = '试题已撤回，学生端的三个按钮均已停用。可重新上传试题。';
+    previewLabel = '查看已撤回的试题（仅教师可见）';
+  }
   const values = {
-    login:user.login, csrf:session.csrf, version:response.headers.get('X-Quiz-Version') || '',
-    state:published ? '试题已发布，学生可以下载和作答。' : '试题尚未发布，学生端的三个按钮均已停用。',
+    login:user.login, csrf:session.csrf, revision:response.headers.get('X-Quiz-Revision') || '',
+    state, previewLabel,
     label:published ? '上传并替换试题' : '上传试题',
+    withdrawVisibility:published ? '' : 'hidden',
     visibility:content ? '' : 'hidden',
-    previewLabel:published ? '查看已发布的试题' : '查看原暂存稿（仅教师可见）',
     preview
   };
   const html = quizPage.replace(/\{\{(\w+)\}\}/g,(_,name)=>String(values[name])
@@ -318,6 +350,12 @@ async function handle(req,env) {
     if(path==='/api/me')return json({login:user.login,csrf:session.csrf,exp:session.exp});
     requireThat(data.csrf===session.csrf,403,'请重新打开发布窗口。');
     if(path==='/api/quiz-02')return uploadQuiz(data,env);
+    if(path==='/api/quiz-02/withdraw') {
+      requireThat(typeof data.previous === 'string' && data.previous,400,'请刷新页面并核对要撤回的试题。');
+      return publication(env).fetch('https://quiz.internal/file',{
+        method:'DELETE',body:JSON.stringify({previous:data.previous})
+      });
+    }
     await version(session.token,data.path,data.sha);
     if(path==='/api/check')return json({ok:true});
     if(path==='/api/commit') {

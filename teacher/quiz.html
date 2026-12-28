@@ -16,6 +16,8 @@
     input { display:block; width:100%; margin:.7rem 0; font:inherit }
     button { border:0; padding:0; background:transparent }
     button[type=submit] { background:#0a685a; color:white; font-weight:600; padding:.55rem 1.1rem; border-radius:.4rem }
+    #withdraw { color:#932d21; border:1px solid #bb867e; font-weight:600; padding:.5rem 1rem; border-radius:.4rem }
+    #withdraw:hover { background:#fff1ee }
     button:disabled { cursor:wait; opacity:.6 }
     summary { cursor:pointer; font-weight:600 }
     pre { white-space:pre-wrap; overflow-wrap:anywhere; font: .95rem/1.65 ui-monospace,monospace }
@@ -30,11 +32,15 @@
       <span>教师 {{login}}　<button id="logout" type="button">退出登录</button></span></nav>
     <h1>第二次测试 · 试题管理</h1>
     <p>{{state}}</p>
-    <form id="upload" data-csrf="{{csrf}}" data-version="{{version}}">
+    <form id="upload" data-csrf="{{csrf}}" data-revision="{{revision}}">
       <label for="file"><strong>选择试卷</strong>（<code>.ipynb</code>，最大 5 MiB）</label>
       <input id="file" type="file" accept=".ipynb" required>
       <p>上传成功后立即向学生开放。再次上传会替换当前试题，请先核对文件。</p>
-      <div class="actions"><button type="submit">{{label}}</button><small role="status" id="progress"></small></div>
+      <div class="actions">
+        <button type="submit">{{label}}</button>
+        <button type="button" id="withdraw" {{withdrawVisibility}}>撤回试题</button>
+      </div>
+      <small role="status" id="progress"></small>
       <div id="message" role="alert"></div>
     </form>
     <details {{visibility}}>

@@ -103,12 +103,14 @@ function showUploads(list, catalog) {
 }
 
 const quiz = document.getElementById("quiz-02");
+const quizActions = quiz?.querySelector(".lesson-actions");
+const closedButtons = quizActions ? Array.from(quizActions.children) : [];
 let activeVersion = "";
 let checking = false;
 let nextCheck;
 
-async function readQuizStatus(url) {
-  const response = await fetch(url, {
+async function readQuizStatus() {
+  const response = await fetch(quizService + "/status", {
     credentials: "omit", cache: "no-store", signal: AbortSignal.timeout(6000)
   });
   if (!response.ok) throw new Error("暂时无法查询试题。");
@@ -121,45 +123,41 @@ async function readQuizStatus(url) {
   return data;
 }
 
-function enableQuiz(data, mirror) {
-  const versionKey = data.version + (mirror ? "-mirror" : "");
-  if (activeVersion === versionKey) return;
-  const actions = quiz.querySelector(".lesson-actions");
+function disableQuiz(message) {
+  if (activeVersion) quizActions.replaceChildren(...closedButtons);
+  activeVersion = "";
+  quiz.querySelector('[role="status"]').textContent = message;
+}
+
+function enableQuiz(data) {
+  if (activeVersion === data.version) return;
   if (uploads) {
-    actions.replaceChildren(button("打开坚果云收件箱", data.uploadUrl, true));
+    quizActions.replaceChildren(button("打开坚果云收件箱", data.uploadUrl, true));
   } else {
-    const file = mirror ? "materials/quiz-02.ipynb?v=" + data.version : quizService + "/file";
-    const download = button("下载试题", file, true);
+    const download = button("下载试题", quizService + "/file", true);
     download.download = "quiz-02.ipynb";
     const query = new URLSearchParams({exam: "quiz-02", v: data.version});
-    if (mirror) query.set("mirror", "1");
-    actions.replaceChildren(download,
+    quizActions.replaceChildren(download,
       button("用 JupyterLite 打开", "../lite/lab/index.html?" + query),
       button("前往上传页", "upload.html#quiz-02"));
   }
-  activeVersion = versionKey;
-  quiz.querySelector('[role="status"]').textContent = mirror ? "当前使用课程站备份。" : "";
+  activeVersion = data.version;
+  quiz.querySelector('[role="status"]').textContent = "";
 }
 
 async function checkQuiz() {
   if (checking || document.hidden) return;
   clearTimeout(nextCheck);
   checking = true;
-  const state = quiz.querySelector('[role="status"]');
   try {
-    const data = await readQuizStatus(quizService + "/status");
-    if (data) enableQuiz(data, false);
-    else if (!activeVersion) state.textContent = "试题尚未发布。";
+    const data = await readQuizStatus();
+    if (data) enableQuiz(data);
+    else disableQuiz("试题尚未发布。");
   } catch {
-    // The site can mirror only versions already published by the teacher.
-    if (!activeVersion || activeVersion.endsWith("-mirror")) {
-      const backup = await readQuizStatus("quiz-02.json").catch(() => null);
-      if (backup) enableQuiz(backup, true);
-      else state.textContent = "暂时无法确认是否已发布，正在重试。";
-    }
+    disableQuiz("暂时无法确认发布状态，正在重试。");
   } finally {
     checking = false;
-    nextCheck = setTimeout(checkQuiz, activeVersion ? 30000 : 6000);
+    nextCheck = setTimeout(checkQuiz, 5000);
   }
 }
 

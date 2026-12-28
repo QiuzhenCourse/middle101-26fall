@@ -5,6 +5,7 @@ const fileInput = document.getElementById('file');
 const message = document.getElementById('message');
 const progress = document.getElementById('progress');
 const logout = document.getElementById('logout');
+const withdraw = document.getElementById('withdraw');
 const submit = form.querySelector('button[type=submit]');
 
 async function post(action, data) {
@@ -20,7 +21,7 @@ async function post(action, data) {
 }
 
 function busy(value) {
-  for (const control of [fileInput, submit, logout]) control.disabled = value;
+  for (const control of [fileInput, submit, withdraw, logout]) control.disabled = value;
 }
 
 form.addEventListener('submit', async event => {
@@ -37,7 +38,7 @@ form.addEventListener('submit', async event => {
   try {
     const content = new TextDecoder('utf-8', {fatal:true}).decode(await file.arrayBuffer());
     await post('quiz-02', {
-      csrf: form.dataset.csrf, previous: form.dataset.version || null, filename: file.name, content
+      csrf: form.dataset.csrf, previous: form.dataset.revision || null, filename: file.name, content
     });
     progress.textContent = '上传成功，学生已可下载。';
     location.replace(location.pathname);
@@ -47,6 +48,22 @@ form.addEventListener('submit', async event => {
     busy(false);
   }
 });
+
+withdraw.onclick = async () => {
+  if (withdraw.disabled || withdraw.hidden) return;
+  if (!window.confirm('确定撤回当前试题吗？学生将无法从课程页下载、在线打开或前往交卷。已保存的答卷会保留。')) return;
+  busy(true);
+  message.textContent = '';
+  progress.textContent = '正在撤回试题…';
+  try {
+    await post('quiz-02/withdraw', {csrf: form.dataset.csrf, previous: form.dataset.revision});
+    location.replace(location.pathname);
+  } catch (error) {
+    progress.textContent = '';
+    message.textContent = error.name === 'Error' ? error.message : '未能确认撤回结果，请刷新页面核对。';
+    busy(false);
+  }
+};
 
 logout.onclick = async () => {
   busy(true);

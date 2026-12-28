@@ -37,15 +37,6 @@ jobs:
           if [ "$count" -gt 0 ]; then
             gh api -X POST "repos/$GITHUB_REPOSITORY/merges" -f base=main -f head="$sha" --silent
             echo "changed=true" >> "$GITHUB_OUTPUT"
-          else
-            # Refresh the static backup only if the teacher already published a new revision.
-            service=https://middle101-teacher.qiuzhenpython.workers.dev/exams/quiz-02
-            site=https://qiuzhencourse.github.io/middle101-26fall/coursework
-            version=$(curl -fsS --max-time 12 "$service/status" | jq -r 'select(.available == true) | .version' || true)
-            if [[ "$version" =~ ^[0-9a-f]{64}$ ]]; then
-              mirrored=$(curl -fsS --max-time 12 "$site/quiz-02.json" | jq -r '.version // empty' || true)
-              if [[ "$version" != "$mirrored" ]]; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
-            fi
           fi
 
   build:
@@ -76,24 +67,6 @@ jobs:
           BASE_URL: ${{ steps.pages.outputs.base_path }}
           PUBLIC_SITE_URL: ${{ steps.pages.outputs.base_url }}
         run: bash build.sh
-      - name: Mirror the teacher-published exam in the Pages artifact
-        shell: bash
-        run: |
-          set -euo pipefail
-          service=https://middle101-teacher.qiuzhenpython.workers.dev/exams/quiz-02
-          directory=_build/html/coursework
-          printf '%s\n' '{"available":false}' > "$directory/quiz-02.json"
-          if ! curl -fsS --retry 2 --max-time 15 "$service/status" -o "$RUNNER_TEMP/status.json"; then
-            echo "::warning::Teacher service unavailable, skipping exam backup."
-            exit 0
-          fi
-          if ! jq -e '.available == true' "$RUNNER_TEMP/status.json" > /dev/null; then exit 0; fi
-          version=$(jq -r '.version' "$RUNNER_TEMP/status.json")
-          [[ "$version" =~ ^[0-9a-f]{64}$ ]]
-          curl -fsS --max-time 30 --retry 2 "$service/file" -o "$RUNNER_TEMP/quiz-02.ipynb"
-          echo "$version  $RUNNER_TEMP/quiz-02.ipynb" | sha256sum -c -
-          cp "$RUNNER_TEMP/quiz-02.ipynb" "$directory/materials/"
-          cp "$RUNNER_TEMP/status.json" "$directory/quiz-02.json"
       - name: Keep teacher publishing on its original origin
         shell: python
         run: |
