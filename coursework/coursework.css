@@ -91,3 +91,40 @@
   font-family: inherit;
   cursor: not-allowed;
 }
+
+.quiz-teacher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem;
+  align-items: center;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.quiz-teacher strong {
+  margin-right: .4rem;
+  font-size: .95rem;
+}
+
+.quiz-teacher button {
+  font-family: inherit;
+}
+
+.quiz-teacher button:enabled {
+  cursor: pointer;
+}
+
+.quiz-teacher [data-operation="withdraw"]:enabled {
+  color: #912e21;
+  border-color: #bd8277;
+  background: transparent;
+}
+
+.quiz-teacher [data-operation="withdraw"]:enabled:hover {
+  background: #fff1ed;
+}
+
+@media (max-width: 28rem) {
+  .quiz-teacher strong { width: 100%; }
+}

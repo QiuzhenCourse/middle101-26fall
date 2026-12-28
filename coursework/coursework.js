@@ -109,6 +109,27 @@ let activeVersion = "";
 let checking = false;
 let nextCheck;
 
+// The login module moves this group in and out of the template as the session changes.
+const teacherControls = quiz?.querySelector(".quiz-teacher") ||
+  quiz?.querySelector("template[data-teacher-only]")?.content.firstElementChild;
+const withdraw = teacherControls?.querySelector('[data-operation="withdraw"]');
+
+function setWithdrawEnabled(enabled) {
+  if (!withdraw) return;
+  withdraw.disabled = !enabled;
+  withdraw.classList.toggle("button-disabled", !enabled);
+}
+
+teacherControls?.addEventListener("click", event => {
+  const button = event.target.closest("button[data-operation]");
+  if (!button || button.disabled || !teacherControls.isConnected) return;
+  const operation = button.dataset.operation;
+  const url = new URL(quizService + "/" + operation);
+  if (operation === "withdraw") url.searchParams.set("version", activeVersion);
+  const popup = window.open(url.href, "_blank", "popup=yes,width=600,height=540");
+  if (!popup) window.alert("请允许本课程网站打开操作窗口，再点击一次。");
+});
+
 async function readQuizStatus() {
   const response = await fetch(quizService + "/status", {
     credentials: "omit", cache: "no-store", signal: AbortSignal.timeout(6000)
@@ -126,6 +147,7 @@ async function readQuizStatus() {
 function disableQuiz(message) {
   if (activeVersion) quizActions.replaceChildren(...closedButtons);
   activeVersion = "";
+  setWithdrawEnabled(false);
   quiz.querySelector('[role="status"]').textContent = message;
 }
 
@@ -142,6 +164,7 @@ function enableQuiz(data) {
       button("前往上传页", "upload.html#quiz-02"));
   }
   activeVersion = data.version;
+  setWithdrawEnabled(true);
   quiz.querySelector('[role="status"]').textContent = "";
 }
 

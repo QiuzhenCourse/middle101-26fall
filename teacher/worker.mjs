@@ -244,7 +244,7 @@ async function uploadQuiz(data, env) {
   });
 }
 
-async function manageQuiz(req,env,key,origin,query) {
+async function manageQuiz(req,env,key,origin,query,operation) {
   let session, user;
   try {
     session = await read(req,key,'m101');
@@ -252,12 +252,20 @@ async function manageQuiz(req,env,key,origin,query) {
     requireThat(user.id === session.id,403,'教师账号已切换。');
   } catch (error) {
     if (error.status !== 401) throw error;
+    if (operation !== 'preview') {
+      return reply('教师登录已过期，请回到课程首页点击教师姓名重新登录。','text/plain',401);
+    }
     return redirect(origin+'/login?preview=quiz-02&nonce='+crypto.randomUUID());
   }
   const response = await publication(env).fetch('https://quiz.internal/review');
   requireThat(response.ok || response.status === 404,503,'暂时无法读取试题，请稍后重试。');
   const published = response.headers.has('X-Quiz-Version');
   const withdrawn = response.ok && !published;
+  const withdrawing = operation === 'withdraw';
+  if (withdrawing) {
+    requireThat(published && response.headers.get('X-Quiz-Version') === query.get('version'),
+      409,'当前试题已改变，请回到课程页刷新并核对试题。');
+  }
   let content;
   if (response.ok) {
     content = await response.text();
@@ -281,9 +289,11 @@ async function manageQuiz(req,env,key,origin,query) {
   }
   const values = {
     login:user.login, csrf:session.csrf, revision:response.headers.get('X-Quiz-Revision') || '',
-    state, previewLabel,
+    state, previewLabel, operation,
+    heading:{preview:'试题管理',upload:'上传试题',withdraw:'撤回试题'}[operation],
     label:published ? '上传并替换试题' : '上传试题',
-    withdrawVisibility:published ? '' : 'hidden',
+    withdrawLabel:withdrawing ? '确认撤回' : '撤回试题',
+    withdrawVisibility:published && operation !== 'upload' ? '' : 'hidden',
     visibility:content ? '' : 'hidden',
     preview
   };
@@ -302,7 +312,9 @@ async function handle(req,env) {
   if(req.method==='GET' && ['/publish','/logout'].includes(path))return reply(panel,'text/html');
   requireThat(ready,503,'教师授权服务尚未配置完成。学生本地保存不受影响。');
   const key=await crypto.subtle.importKey('raw',decode(env.SESSION_KEY),'AES-GCM',false,['encrypt','decrypt']);
-  if(path===QUIZ+'/preview' && req.method==='GET')return manageQuiz(req,env,key,origin,query);
+  if(req.method==='GET' && [QUIZ+'/preview',QUIZ+'/upload',QUIZ+'/withdraw'].includes(path)) {
+    return manageQuiz(req,env,key,origin,query,path.split('/').pop());
+  }
   if(path==='/login' && req.method==='GET') {
     const nonce=query.get('nonce');
     requireThat(/^[0-9a-f-]{36}$/.test(nonce||''),400,'请从课程网站点击教师登录。');

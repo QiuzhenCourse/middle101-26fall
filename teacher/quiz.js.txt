@@ -7,6 +7,20 @@ const progress = document.getElementById('progress');
 const logout = document.getElementById('logout');
 const withdraw = document.getElementById('withdraw');
 const submit = form.querySelector('button[type=submit]');
+const cancel = document.getElementById('cancel');
+const operation = document.body.dataset.operation;
+cancel.onclick = () => window.close();
+
+function finish(text) {
+  if (operation === 'preview') {
+    location.replace(location.pathname);
+    return;
+  }
+  form.hidden = true;
+  document.querySelector('details').hidden = true;
+  document.querySelector('main > p').textContent = text;
+  window.close();
+}
 
 async function post(action, data) {
   const response = await fetch('/api/' + action, {
@@ -21,13 +35,13 @@ async function post(action, data) {
 }
 
 function busy(value) {
-  for (const control of [fileInput, submit, withdraw, logout]) control.disabled = value;
+  for (const control of [fileInput, submit, withdraw, logout, cancel]) control.disabled = value;
 }
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
   const file = fileInput.files[0];
-  if (!file || submit.disabled) return;
+  if (operation === 'withdraw' || !file || submit.disabled) return;
   if (!/\.ipynb$/i.test(file.name) || file.size > 5 * 1024 * 1024) {
     message.textContent = '请选择不超过 5 MiB 的 .ipynb 文件。';
     return;
@@ -40,8 +54,7 @@ form.addEventListener('submit', async event => {
     await post('quiz-02', {
       csrf: form.dataset.csrf, previous: form.dataset.revision || null, filename: file.name, content
     });
-    progress.textContent = '上传成功，学生已可下载。';
-    location.replace(location.pathname);
+    finish('上传成功，学生已可下载。');
   } catch (error) {
     progress.textContent = '';
     message.textContent = error.name === 'Error' ? error.message : '未能确认发布结果，请刷新页面核对当前试题。';
@@ -51,13 +64,13 @@ form.addEventListener('submit', async event => {
 
 withdraw.onclick = async () => {
   if (withdraw.disabled || withdraw.hidden) return;
-  if (!window.confirm('确定撤回当前试题吗？学生将无法从课程页下载、在线打开或前往交卷。已保存的答卷会保留。')) return;
+  if (operation === 'preview' && !window.confirm('确定撤回当前试题吗？学生将无法从课程页下载、在线打开或前往交卷。已保存的答卷会保留。')) return;
   busy(true);
   message.textContent = '';
   progress.textContent = '正在撤回试题…';
   try {
     await post('quiz-02/withdraw', {csrf: form.dataset.csrf, previous: form.dataset.revision});
-    location.replace(location.pathname);
+    finish('试题已撤回。');
   } catch (error) {
     progress.textContent = '';
     message.textContent = error.name === 'Error' ? error.message : '未能确认撤回结果，请刷新页面核对。';

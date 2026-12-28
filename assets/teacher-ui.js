@@ -162,7 +162,7 @@ function mount() {
   return false;
 }
 render();
-if (!renderByline && !mount()) {
+if (!renderByline && !document.body.hasAttribute("data-teacher-slots-only") && !mount()) {
   bar.classList.add('m101-floating');
   document.body.append(bar);
   const observer = new MutationObserver(()=>{ if(mount())observer.disconnect(); });

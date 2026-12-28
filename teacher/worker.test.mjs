@@ -97,7 +97,12 @@ test('login, authorization, optimistic concurrency and explicit publication',asy
   const quiz = '/exams/quiz-02';
   const status = async () => (await request(quiz+'/status')).json();
   const file = () => request(quiz+'/file');
-  const preview = () => request(quiz+'/preview',{headers:{Cookie:cookie(finish)}});
+  const teacherPage = path => request(quiz+path,{headers:{Cookie:cookie(finish)}});
+  const preview = () => teacherPage('/preview');
+  assert.equal((await request(quiz+'/upload')).status,401);
+  assert.equal((await request(quiz+'/withdraw')).status,401);
+  assert.match(await (await teacherPage('/upload')).text(),/data-operation="upload"/);
+  assert.equal((await teacherPage('/withdraw')).status,409);
   assert.equal((await request(quiz+'/preview')).status,303);
   assert.equal((await request(quiz+'/preview?download=1')).status,303);
   assert.match(await (await preview()).text(),/上传试题/);
@@ -126,6 +131,13 @@ test('login, authorization, optimistic concurrency and explicit publication',asy
   const released=await status();
   assert.equal(released.available,true);
   assert.equal(released.version,version);
+  const closeUrl='/withdraw?version='+version;
+  assert.match(await (await teacherPage(closeUrl)).text(),/确认撤回/);
+  assert.match(await (await teacherPage('/upload')).text(),/id="withdraw" hidden/);
+  write=false;
+  assert.equal((await teacherPage(closeUrl)).status,403);
+  assert.equal((await teacherPage('/upload')).status,403);
+  write=true;
   assert.match(released.uploadUrl,/^https:\/\/send2me\.cn\//);
   assert.equal(await (await file()).text(),upload.content);
   assert.match(await (await preview()).text(),/&lt;b&gt;第一稿/);
@@ -135,6 +147,7 @@ test('login, authorization, optimistic concurrency and explicit publication',asy
   assert.equal(second.status,200);
   const {revision:secondRevision}=await second.json();
   assert.notEqual((await status()).version,version);
+  assert.equal((await teacherPage(closeUrl)).status,409);
   assert.equal((await post('quiz-02',{...upload,previous:firstRevision})).status,409);
   assert.equal((await post('quiz-02',{...revision,content:'{}'})).status,400);
   assert.equal(await (await file()).text(),revision.content);
