@@ -15,8 +15,11 @@ function clear() {
   render();
 }
 function popup(action, channel) {
-  const url = service + '/' + action + (action === 'login' ? '?nonce=' : '#') + channel;
-  return window.open(url, '_blank', 'popup=yes,width=610,height=625');
+  const url = new URL('/' + action, service);
+  url.searchParams.set('site', 'course');
+  if (action === 'login') url.searchParams.set('nonce', channel);
+  else url.hash = channel;
+  return window.open(url.href, '_blank', 'popup=yes,width=610,height=625');
 }
 function login() {
   const nonce = crypto.randomUUID();

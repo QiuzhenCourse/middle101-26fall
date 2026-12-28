@@ -3,7 +3,7 @@ import client from './panel.js.txt';
 import quizPage from './quiz.html';
 import quizClient from './quiz.js.txt';
 
-const COURSE = 'https://qiuzhenpython.github.io/middle101-26fall/';
+const LEGACY_COURSE = 'https://qiuzhenpython.github.io/middle101-26fall/';
 const REPO = 'QiuzhenPython/middle101-26fall';
 const API = 'https://api.github.com';
 const LIFE = 8 * 60 * 60;
@@ -311,7 +311,10 @@ async function handle(req,env) {
     auth.search=new URLSearchParams({client_id:env.CLIENT_ID,redirect_uri:origin+'/callback',state,
       code_challenge:url64(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(verifier)))),
       code_challenge_method:'S256'});
-    return redirect(auth.href,cookie('m101-login',await seal(key,'m101-login',{state,verifier,nonce,preview:query.get('preview')==='quiz-02',exp:now()+600}),600));
+    // Bind the return site to this login. Only the two course hosts are eligible.
+    const login = {state,verifier,nonce,course:query.get('site')==='course',
+      preview:query.get('preview')==='quiz-02',exp:now()+600};
+    return redirect(auth.href,cookie('m101-login',await seal(key,'m101-login',login),600));
   }
   if(path==='/callback' && req.method==='GET') {
     const login=await read(req,key,'m101-login');
@@ -331,7 +334,8 @@ async function handle(req,env) {
     if(login.preview) return redirect(origin+QUIZ+'/preview',cookie('m101',session,duration),cookie('m101-login','',0));
     // Only a non-authorizing UI indicator reaches the static course origin.
     const fragment=new URLSearchParams({nonce:login.nonce,login:user.login,exp});
-    return redirect(COURSE+'teacher-login.html#'+fragment,cookie('m101',session,duration),cookie('m101-login','',0));
+    const site = login.course ? COURSE_ORIGIN+'/middle101-26fall/' : LEGACY_COURSE;
+    return redirect(site+'teacher-login.html#'+fragment,cookie('m101',session,duration),cookie('m101-login','',0));
   }
   if(req.method==='POST' && path.startsWith('/api/')) {
     requireThat(req.headers.get('Origin')===origin && req.headers.get('Content-Type')==='application/json'

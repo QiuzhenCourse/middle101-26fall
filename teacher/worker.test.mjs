@@ -51,6 +51,16 @@ test('login, authorization, optimistic concurrency and explicit publication',asy
   assert.ok(finish.headers.get('Location').startsWith('https://qiuzhenpython.github.io/middle101-26fall/teacher-login.html#'));
   assert.ok(!JSON.stringify([...finish.headers]).includes('mock-user-access'));
   assert.match(finish.headers.getSetCookie()[0],/HttpOnly; Secure; SameSite=Lax/);
+  const courseNonce=crypto.randomUUID();
+  const courseStart=await request('/login?site=course&nonce='+courseNonce);
+  const courseState=new URL(courseStart.headers.get('Location')).searchParams.get('state');
+  const courseFinish=await request('/callback?code=fake&site=other&state='+courseState,
+    {headers:{Cookie:cookie(courseStart)}});
+  const destination=new URL(courseFinish.headers.get('Location'));
+  assert.equal(destination.origin,'https://qiuzhencourse.github.io');
+  assert.equal(destination.pathname,'/middle101-26fall/teacher-login.html');
+  assert.equal(new URLSearchParams(destination.hash.slice(1)).get('nonce'),courseNonce);
+  assert.ok(!destination.href.includes('mock-user-access'));
   const post=(action,data={},session=cookie(finish),origin=base)=>request('/api/'+action,{method:'POST',
     headers:{'Content-Type':'application/json','X-Middle101':'1',Cookie:session,Origin:origin},body:JSON.stringify(data)});
   assert.equal((await post('me',{},'')).status,401);

@@ -1,5 +1,7 @@
 'use strict';
-const site='https://qiuzhenpython.github.io';
+const site = new URLSearchParams(location.search).get('site') === 'course'
+  ? 'https://qiuzhencourse.github.io'
+  : 'https://qiuzhenpython.github.io';
 const repo='https://github.com/QiuzhenPython/middle101-26fall/';
 const channel=location.hash.slice(1);
 const $=id=>document.getElementById(id);
