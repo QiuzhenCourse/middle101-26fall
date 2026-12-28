@@ -260,9 +260,26 @@ a:focus-visible {
   }
 }
 
-@media (max-width: 43rem) {
+@media (max-width: 50rem) {
   .lesson-notebook {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lesson-notebook .lesson-actions {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 29rem) {
+  .lesson-notebook .lesson-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lesson-notebook .button {
+    justify-content: center;
+    min-height: 2.75rem;
+    padding-inline: .35rem;
   }
 }
 
