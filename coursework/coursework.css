@@ -135,9 +135,6 @@
   .quiz-teacher strong { width: 100%; }
 }
 
-.homework-heading {display:flex;align-items:center;flex-wrap:wrap;gap:.65rem 1rem;margin-bottom:.55rem}
-.homework-heading h2 {margin:0}
-.homework-heading .button {font-size:.95rem;padding:.4rem .85rem}
 #new-homework:empty, #original-inboxes:empty {display:none}
 #old-homework {margin-block:.65rem}
 #old-homework > .coursework-list:not(:empty) {margin-top:.65rem}
