@@ -28,9 +28,55 @@ function disabledButton(label) {
   control.textContent = label;
   control.disabled = true;
   control.setAttribute("aria-disabled", "true");
-  control.title = "该作业已过期，收件箱入口已关闭";
+  control.title = "该收件箱已关闭，无法提交";
   return control;
 }
+
+const inboxDeadlines = JSON.parse(document.getElementById("inbox-deadlines")?.textContent || "{}");
+
+function renderInbox(actions, url, closed = false) {
+  const deadline = Date.parse(inboxDeadlines[url]);
+  const known = Number.isFinite(deadline);
+  const note = document.createElement("p");
+  note.setAttribute("role", "status");
+  actions.after(note);
+  const due = known ? new Intl.DateTimeFormat("zh-CN", {
+    timeZone: "Asia/Shanghai", month: "numeric", day: "numeric",
+    year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    ...(deadline % 60000 ? {second: "2-digit"} : {})
+  }).format(deadline) + "（北京时间）" : "";
+  let timer;
+  let previous;
+  function update() {
+    clearTimeout(timer);
+    const left = deadline - Date.now();
+    const expired = known && left <= 0;
+    const disabled = closed || expired;
+    if (previous !== disabled) {
+      previous = disabled;
+      const control = disabled ? disabledButton("打开坚果云收件箱") : button("打开坚果云收件箱", url, true);
+      actions.replaceChildren(control);
+      note.textContent = disabled
+        ? (expired ? "已截止 · " + due : "收件箱已关闭")
+        : (known ? "提交截止时间为 " + due : "截止时间以坚果云收件箱为准。");
+    }
+    if (!disabled && known) timer = setTimeout(update, Math.min(left, 2147483647));
+  }
+  // Timers can be suspended in background tabs and while a laptop sleeps.
+  if (known && !closed) {
+    window.addEventListener("pageshow", update);
+    document.addEventListener("visibilitychange", update);
+    actions.addEventListener("click", event => {
+      if (Date.now() >= deadline) {
+        event.preventDefault();
+        update();
+      }
+    }, true);
+  }
+  update();
+}
+
+uploads?.querySelectorAll("[data-inbox]").forEach(actions => renderInbox(actions, actions.dataset.inbox));
 
 function releaseCard(entry) {
   const article = document.createElement("article");
@@ -92,9 +138,7 @@ function showUploads(list, catalog) {
   list.prepend(...entries.map((entry) => {
     const card = releaseCard(entry);
     card.id = entry.id;
-    actionsFor(card).append(entry.expired
-      ? disabledButton("打开坚果云收件箱")
-      : button("打开坚果云收件箱", entry.uploadUrl, true));
+    renderInbox(actionsFor(card), entry.uploadUrl, entry.expired);
     return card;
   }));
 
@@ -177,7 +221,7 @@ async function showStaticExam(card) {
       if (!record.ok) throw Error();
       const info = await record.json();
       if (info.hash !== hash || !/^https:\/\/send2me\.cn\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\/?$/.test(info.uploadUrl)) throw Error();
-      actions.replaceChildren(button("打开坚果云收件箱",info.uploadUrl,true));
+      renderInbox(actions, info.uploadUrl);
       status.textContent = "请提交填写好姓名的 .ipynb 答卷。";
     } else {
       const download = button("下载试题",URL.createObjectURL(new Blob([bytes],{type:"application/x-ipynb+json"})),true);

@@ -146,9 +146,15 @@ def main():
         state.write_text(json.dumps(receipts, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
                          encoding="utf-8")
         run("git", "add", "--", STATE)
+    deadlines_changed = False
+    if owner == PRIMARY and course == MIDDLE:
+        from inbox_deadlines import refresh, CACHE
+        deadlines_changed = refresh()
+        if deadlines_changed:
+            run("git", "add", "--", "coursework/" + CACHE)
     print(f"Compared {len(here)} files with {peer}/{course}. Updated {len(updates)}.")
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
-        print("changed=" + ("true" if updates else "false"), file=out)
+        print("changed=" + ("true" if updates or deadlines_changed else "false"), file=out)
 
 
 if __name__ == "__main__":

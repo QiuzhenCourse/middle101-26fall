@@ -78,6 +78,10 @@ def published_notebooks(catalog):
 
 def main():
     notebooks = published_notebooks(json.loads(CATALOG.read_text(encoding="utf-8")))
+    from inbox_deadlines import refresh, stage_page
+    folder = STATIC_DESTINATION.parent
+    refresh(folder)
+    stage_page(folder)
     for destination in (STATIC_DESTINATION, LITE_DESTINATION):
         destination.mkdir(parents=True, exist_ok=True)
         for old_file in destination.glob("*.ipynb"):
