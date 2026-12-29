@@ -209,21 +209,14 @@ async function openQuiz(params) {
     return open(filename(revision));
   }
 
-  let bytes;
-  if (id === 'quiz-02') {
-    const {readQuizFile} = await import('../coursework/quiz-reader.js?v=27cc2af7f525');
-    bytes = await readQuizFile(params.get('reader'));
-  } else {
-    const response = await fetch('/middle101-exams/26fall/' + id + '.ipynb?v=' + encodeURIComponent(revision), {
-      cache:'no-store', credentials:'omit', redirect:'error', signal:AbortSignal.timeout(20000)
-    });
-    if (!response.ok) throw new Error('未能读取试卷，请刷新作业与考试页面后重试。');
-    bytes = await response.arrayBuffer();
-  }
-  if (!bytes) throw new Error('试题尚未发布或已撤回，请从课程页重新进入。');
+  const response = await fetch('/middle101-exams/26fall/' + id + '.ipynb?v=' + encodeURIComponent(revision), {
+    cache:'no-store', credentials:'omit', redirect:'error', signal:AbortSignal.timeout(20000)
+  });
+  if (!response.ok) throw new Error('未能读取试卷，请刷新作业与考试页面后重试。');
+  const bytes = await response.arrayBuffer();
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
   const hash = Array.from(digest, byte => byte.toString(16).padStart(2,'0')).join('');
-  if (id !== 'quiz-02' && hash !== revision) throw new Error('试卷版本不一致，请刷新作业与考试页面后重试。');
+  if (revision && hash !== revision) throw new Error('试卷版本不一致，请刷新作业与考试页面后重试。');
   const path = filename(hash);
   const content = JSON.parse(new TextDecoder().decode(bytes));
   if (content.nbformat !== 4 || !Array.isArray(content.cells) || !content.cells.length) {

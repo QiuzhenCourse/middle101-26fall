@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#f8f6ef">
   <title>课后作业以及考试 · 101 怀柔示范班</title>
   <link rel="stylesheet" href="../style.css?v=b9d5031dda9f">
-  <link rel="stylesheet" href="coursework.css?v=456e43bf0260">
-  <script src="coursework.js?v=8317d3745d5f" defer></script>
+  <link rel="stylesheet" href="coursework.css?v=72026b9a74dd">
+  <script src="coursework.js?v=d927c6c4416d" defer></script>
   <script type="module" src="../lite/teacher-ui.js?v=943426ffc2ff"></script>
 </head>
 <body data-teacher-slots-only>
@@ -22,7 +22,7 @@
     <header class="coursework-heading">
       <h1>课后作业以及考试</h1>
       <nav class="lesson-actions" aria-label="作业及考试入口">
-        <a class="button button-primary" href="upload.html?v=27cc2af7f525">前往上传页</a>
+        <a class="button button-primary" href="upload.html?v=7417b2d1a80a">前往上传页</a>
         <a class="button button-secondary" href="student.html">学生操作说明</a>
         <a class="button button-secondary" href="teacher.html">教师操作说明</a>
       </nav>
@@ -35,6 +35,18 @@
     <section class="coursework-section" aria-labelledby="exams-title">
       <h2 id="exams-title">考试发布</h2>
       <div class="coursework-list" id="exams">
+        <details class="previous-exams" id="previous-exams">
+          <summary>查看之前的测试</summary>
+          <article class="coursework-item" id="quiz-02">
+            <h3>第二次测试 · 计算机编程基础</h3>
+            <p>共 19 题，满分 100 分，考试时间 60 分钟。</p>
+            <div class="lesson-actions">
+              <a class="button button-primary" href="/middle101-exams/26fall/quiz-02.ipynb" download="quiz-02.ipynb">下载试题</a>
+              <a class="button button-secondary" href="../lite/lab/index.html?exam=quiz-02&amp;v=eb003e64956d7d8ba46d20f70b0736b87d1332fbca2dad584fb5b959b864d59e">用 JupyterLite 打开</a>
+              <a class="button button-secondary" href="upload.html?v=7417b2d1a80a#quiz-02">前往上传页</a>
+            </div>
+          </article>
+        </details>
         <article class="coursework-item" id="quiz-03">
           <h3>第三次测试 · 计算机编程基础</h3>
           <p><span role="status">正在读取试题…</span></p>
@@ -49,25 +61,6 @@
                 <strong>教师操作</strong>
                 <button class="button button-primary" type="button" data-exam-op="upload">上传试题</button>
                 <button class="button button-secondary" type="button" data-exam-op="preview">预览与开放</button>
-              </div>
-            </template>
-          </div>
-        </article>
-        <div><button class="button button-secondary" type="button" id="legacy-open">查看第二次测试</button></div>
-        <article class="coursework-item" id="quiz-02" hidden>
-          <h3>第二次测试 · 计算机编程基础</h3>
-          <p>共 19 题，满分 100 分，考试时间 60 分钟。<span role="status">正在查询试题发布状态…</span></p>
-          <div class="quiz-actions">
-            <div class="lesson-actions">
-              <button class="button button-disabled" disabled>下载试题</button>
-              <button class="button button-disabled" disabled>用 JupyterLite 打开</button>
-              <button class="button button-disabled" disabled>前往上传页</button>
-            </div>
-            <template data-teacher-only>
-              <div class="quiz-teacher" role="group" aria-label="教师操作">
-                <strong>教师操作</strong>
-                <button class="button button-primary" type="button" data-operation="upload">上传试题</button>
-                <button class="button button-disabled" type="button" data-operation="withdraw" disabled>撤回试题</button>
               </div>
             </template>
           </div>

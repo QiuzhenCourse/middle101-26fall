@@ -1,6 +1,6 @@
 "use strict";
 
-const quizService = "https://middle101-teacher.qiuzhenpython.workers.dev/exams/quiz-02";
+const teacherOrigin = "https://middle101-teacher.qiuzhenpython.workers.dev";
 const homework = document.getElementById("homework");
 const exams = document.getElementById("exams");
 const uploads = document.getElementById("uploads");
@@ -102,80 +102,6 @@ function showUploads(list, catalog) {
   if (current) document.getElementById(current.id).scrollIntoView();
 }
 
-const quiz = document.getElementById("quiz-02");
-const quizActions = quiz?.querySelector(".lesson-actions");
-const closedButtons = quizActions ? Array.from(quizActions.children) : [];
-let activeVersion = "";
-let checking = false;
-
-
-// The login module moves this group in and out of the template as the session changes.
-const teacherControls = quiz?.querySelector(".quiz-teacher") ||
-  quiz?.querySelector("template[data-teacher-only]")?.content.firstElementChild;
-const withdraw = teacherControls?.querySelector('[data-operation="withdraw"]');
-
-function setWithdrawEnabled(enabled) {
-  if (!withdraw) return;
-  withdraw.disabled = !enabled;
-  withdraw.classList.toggle("button-disabled", !enabled);
-}
-
-teacherControls?.addEventListener("click", event => {
-  const button = event.target.closest("button[data-operation]");
-  if (!button || button.disabled || !teacherControls.isConnected) return;
-  const operation = button.dataset.operation;
-  const url = new URL(quizService + "/" + operation);
-  if (operation === "withdraw") url.searchParams.set("version", activeVersion);
-  const popup = window.open(url.href, "_blank", "popup=yes,width=600,height=540");
-  if (!popup) window.alert("请允许本课程网站打开操作窗口，再点击一次。");
-});
-
-async function readQuizStatus() {
-  const reader = await import("./quiz-reader.js?v=27cc2af7f525");
-  return reader.readQuizStatus();
-}
-
-function disableQuiz(message) {
-  if (activeVersion) quizActions.replaceChildren(...closedButtons);
-  activeVersion = "";
-  setWithdrawEnabled(false);
-  quiz.querySelector('[role="status"]').textContent = message;
-}
-
-function enableQuiz(data) {
-  if (activeVersion === data.version && (uploads ||
-      quizActions.querySelector("a")?.href === data.fileUrl)) return;
-  if (uploads) {
-    quizActions.replaceChildren(button("打开坚果云收件箱", data.uploadUrl, true));
-  } else {
-    const download = button("下载试题", data.fileUrl, true);
-    download.download = "quiz-02.ipynb";
-    const query = new URLSearchParams({exam: "quiz-02", v: data.version});
-    if (data.reader === 1) query.set("reader", "1");
-    quizActions.replaceChildren(download,
-      button("用 JupyterLite 打开", "../lite/lab/index.html?" + query),
-      button("前往上传页", "upload.html?v=27cc2af7f525#quiz-02"));
-  }
-  activeVersion = data.version;
-  setWithdrawEnabled(true);
-  quiz.querySelector('[role="status"]').textContent = "";
-}
-
-async function checkQuiz() {
-  if (checking || document.hidden) return;
-
-  checking = true;
-  try {
-    const data = await readQuizStatus();
-    if (data) enableQuiz(data);
-    else disableQuiz("试题尚未发布。");
-  } catch {
-    disableQuiz("暂时无法连接考试服务，请刷新页面或联系老师。");
-  } finally {
-    checking = false;
-  }
-}
-
 async function renderCoursework() {
   try {
     const response = await fetch("catalog.json", { cache: "no-cache" });
@@ -197,19 +123,18 @@ async function renderCoursework() {
 renderCoursework();
 const params = new URLSearchParams(location.search);
 const demo = /^demo-[a-z0-9-]{1,32}$/.test(params.get("exam") || "") ? params.get("exam") : "";
-if (quiz) {
-  const view = document.getElementById("legacy-open");
-  function legacy() {
-    view.hidden = true;
-    quiz.hidden = false;
-    checkQuiz();
+// Keep deep links to an archived paper and its submission page working.
+const historyPanel = document.getElementById("previous-exams");
+function revealLinkedExam() {
+  const target = location.hash.slice(1) || params.get("exam");
+  const paper = target && document.getElementById(target);
+  if (paper && historyPanel?.contains(paper)) {
+    historyPanel.open = true;
+    paper.scrollIntoView({block:"nearest"});
   }
-  if (location.hash === "#quiz-02" || params.get("exam")==="quiz-02") legacy();
-  view.onclick = legacy;
-  window.addEventListener("hashchange", () => {
-    if (location.hash === "#quiz-02" && quiz.hidden) legacy();
-  });
 }
+revealLinkedExam();
+window.addEventListener("hashchange", revealLinkedExam);
 
 async function showStaticExam(card) {
   const id = demo || card.id;
@@ -227,7 +152,7 @@ async function showStaticExam(card) {
   card.addEventListener("click", event => {
     const op = event.target.closest("[data-exam-op]")?.dataset.examOp;
     if (!op) return;
-    const target = new URL("/exams/26fall/" + id + "/" + op, quizService);
+    const target = new URL("/exams/26fall/" + id + "/" + op, teacherOrigin);
     window.open(target.href, "_blank", "popup=yes,width=680,height=790,noopener");
   });
   try {
