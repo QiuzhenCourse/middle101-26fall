@@ -21,6 +21,7 @@ LECTURES = {
     "lecture-09": "第 09 讲 · 定义和调用函数",
     "lecture-10": "第 10 讲 · 异常处理",
     "lecture-11": "第 11 讲 · 编写整洁易读的代码",
+    "lecture-12": "第 12 讲 · 模块与包",
 }
 ANCHOR = re.compile(
     r"""(?:<a id=(?:"[a-z][\w-]*"|'[a-z][\w-]*')></a>)*"""

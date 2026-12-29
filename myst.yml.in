@@ -24,6 +24,8 @@ project:
       title: 第 10 讲 · 异常处理
     - file: book/lecture-11.ipynb
       title: 第 11 讲 · 编写整洁易读的代码
+    - file: book/lecture-12.ipynb
+      title: 第 12 讲 · 模块与包
 site:
   template: book-theme
   options:

@@ -13,3 +13,4 @@
 - [第 09 讲 · 定义和调用函数](book/lecture-09.ipynb)
 - [第 10 讲 · 异常处理](book/lecture-10.ipynb)
 - [第 11 讲 · 编写整洁易读的代码](book/lecture-11.ipynb)
+- [第 12 讲 · 模块与包](book/lecture-12.ipynb)
