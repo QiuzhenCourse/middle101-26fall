@@ -32,23 +32,23 @@ function disabledButton(label) {
   return control;
 }
 
-const inboxDeadlines = JSON.parse(document.getElementById("inbox-deadlines")?.textContent || "{}");
-
 function renderInbox(actions, url, closed = false) {
   const id = actions.closest("article").id;
   const note = document.createElement("p");
   note.setAttribute("role", "status");
   actions.after(note);
-  let deadline = Date.parse(inboxDeadlines[url]);
+  let deadline;
+  let checkId = 0;
   let offset = 0;
   let state = closed ? "manual" : "checking";
   let timer;
   let wasDisabled;
-  const remaining = () => deadline - (Date.now() + offset);
+  // Stale dates must never block navigation, including in the click guard.
+  const remaining = () => state === "live" ? deadline - (Date.now() + offset) : Infinity;
 
   function update() {
     clearTimeout(timer);
-    const known = Number.isFinite(deadline);
+    const known = state === "live";
     const left = remaining();
     const expired = known && left <= 0;
     const disabled = closed || expired;
@@ -64,15 +64,14 @@ function renderInbox(actions, url, closed = false) {
     }).format(deadline) + "（北京时间）" : "";
     let message = expired ? "已截止 · " + due : known ? "提交截止时间为 " + due : "";
     if (closed) message = "收件箱已关闭";
-    else if (state === "checking") message += "正在核对截止时间…";
-    else if (state === "offline") message += known
-      ? "暂时无法核对变更，当前按上次同步时间显示。"
-      : "暂时无法核对截止时间，请以坚果云为准。";
+    else if (state === "checking") message = "正在核对截止时间，可直接打开收件箱。";
+    else if (state === "offline") message = "暂时无法核对截止时间。请直接打开收件箱，以坚果云显示为准。";
     note.textContent = message;
     if (!disabled && known) timer = setTimeout(update, Math.min(left, 2147483647));
   }
 
   async function checkDeadline() {
+    const current = ++checkId;
     state = "checking";
     update();
     try {
@@ -82,6 +81,7 @@ function renderInbox(actions, url, closed = false) {
       });
       if (!response.ok) throw Error();
       const record = await response.json();
+      if (current !== checkId) return;
       const fresh = Date.parse(record.deadline);
       // A replacement exam may have a different inbox. Never apply another inbox's date.
       if (record.url !== url || !Number.isFinite(fresh) || !Number.isSafeInteger(record.checkedAt)) throw Error();
@@ -89,6 +89,7 @@ function renderInbox(actions, url, closed = false) {
       offset = record.checkedAt - Date.now();
       state = "live";
     } catch {
+      if (current !== checkId) return;
       state = "offline";
     }
     update();
