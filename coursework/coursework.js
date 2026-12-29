@@ -35,45 +35,79 @@ function disabledButton(label) {
 const inboxDeadlines = JSON.parse(document.getElementById("inbox-deadlines")?.textContent || "{}");
 
 function renderInbox(actions, url, closed = false) {
-  const deadline = Date.parse(inboxDeadlines[url]);
-  const known = Number.isFinite(deadline);
+  const id = actions.closest("article").id;
   const note = document.createElement("p");
   note.setAttribute("role", "status");
   actions.after(note);
-  const due = known ? new Intl.DateTimeFormat("zh-CN", {
-    timeZone: "Asia/Shanghai", month: "numeric", day: "numeric",
-    year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-    ...(deadline % 60000 ? {second: "2-digit"} : {})
-  }).format(deadline) + "（北京时间）" : "";
+  let deadline = Date.parse(inboxDeadlines[url]);
+  let offset = 0;
+  let state = closed ? "manual" : "checking";
   let timer;
-  let previous;
+  let wasDisabled;
+  const remaining = () => deadline - (Date.now() + offset);
+
   function update() {
     clearTimeout(timer);
-    const left = deadline - Date.now();
+    const known = Number.isFinite(deadline);
+    const left = remaining();
     const expired = known && left <= 0;
     const disabled = closed || expired;
-    if (previous !== disabled) {
-      previous = disabled;
-      const control = disabled ? disabledButton("打开坚果云收件箱") : button("打开坚果云收件箱", url, true);
-      actions.replaceChildren(control);
-      note.textContent = disabled
-        ? (expired ? "已截止 · " + due : "收件箱已关闭")
-        : (known ? "提交截止时间为 " + due : "截止时间以坚果云收件箱为准。");
+    if (wasDisabled !== disabled) {
+      wasDisabled = disabled;
+      actions.replaceChildren(disabled ? disabledButton("打开坚果云收件箱")
+        : button("打开坚果云收件箱", url, true));
     }
+    const due = known ? new Intl.DateTimeFormat("zh-CN", {
+      timeZone: "Asia/Shanghai", month: "numeric", day: "numeric",
+      year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+      ...(deadline % 60000 ? {second: "2-digit"} : {})
+    }).format(deadline) + "（北京时间）" : "";
+    let message = expired ? "已截止 · " + due : known ? "提交截止时间为 " + due : "";
+    if (closed) message = "收件箱已关闭";
+    else if (state === "checking") message += "正在核对截止时间…";
+    else if (state === "offline") message += known
+      ? "暂时无法核对变更，当前按上次同步时间显示。"
+      : "暂时无法核对截止时间，请以坚果云为准。";
+    note.textContent = message;
     if (!disabled && known) timer = setTimeout(update, Math.min(left, 2147483647));
   }
-  // Timers can be suspended in background tabs and while a laptop sleeps.
-  if (known && !closed) {
-    window.addEventListener("pageshow", update);
-    document.addEventListener("visibilitychange", update);
-    actions.addEventListener("click", event => {
-      if (Date.now() >= deadline) {
-        event.preventDefault();
-        update();
-      }
-    }, true);
+
+  async function checkDeadline() {
+    state = "checking";
+    update();
+    try {
+      const response = await fetch("https://qiuzhencourse-inbox.pages.dev/26fall/" + encodeURIComponent(id), {
+        credentials: "omit", cache: "no-store", redirect: "error",
+        referrerPolicy: "no-referrer", signal: AbortSignal.timeout(10500)
+      });
+      if (!response.ok) throw Error();
+      const record = await response.json();
+      const fresh = Date.parse(record.deadline);
+      // A replacement exam may have a different inbox. Never apply another inbox's date.
+      if (record.url !== url || !Number.isFinite(fresh) || !Number.isSafeInteger(record.checkedAt)) throw Error();
+      deadline = fresh;
+      offset = record.checkedAt - Date.now();
+      state = "live";
+    } catch {
+      state = "offline";
+    }
+    update();
   }
-  update();
+
+  if (closed) return update();
+  // Recheck on navigation, not on a timer or on every change of tab.
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) checkDeadline();
+    else update();
+  });
+  document.addEventListener("visibilitychange", update);
+  actions.addEventListener("click", event => {
+    if (remaining() <= 0) {
+      event.preventDefault();
+      update();
+    }
+  }, true);
+  checkDeadline();
 }
 
 uploads?.querySelectorAll("[data-inbox]").forEach(actions => renderInbox(actions, actions.dataset.inbox));
