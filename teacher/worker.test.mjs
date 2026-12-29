@@ -234,7 +234,6 @@ test('private homework drafts, publication, correction and withdrawal',async t=>
   assert.equal((await (await call('read')).json()).content,draft.content);
   assert.equal((await call('release','hw-10',{previous:first.revision})).status,503);
   assert.equal((await call('hide','hw-10',{previous:first.revision})).status,409);
-  assert.equal((await request('/homework/26fall')).status,401);
   const tree=new Map();let counter=0;
   t.mock.method(globalThis,'fetch',async (url,opts)=>{
     const path=new URL(url).pathname.split('/git/')[1];
@@ -268,4 +267,17 @@ test('private homework drafts, publication, correction and withdrawal',async t=>
   const migrated=await call('release','hw-09',{previous:ninth.revision});
   assert.equal(migrated.status,200);
   assert.equal(tree.get('public/26fall/homework/hw-09-'+ninth.hash+'.ipynb'),draft.content);
+});
+
+test('retired homework UI and submission routes do not reach the publication service',async()=>{
+  for(const route of ['/homework/26fall','/homework-ui.js']){
+    const res=await request(route);
+    assert.equal(res.status,410);
+    assert.match(await res.text(),/已停用/);
+  }
+  for(const action of ['list','read','draft','release','hide']){
+    const res=await request('/api/homework/'+action,{method:'POST'});
+    assert.equal(res.status,410);
+    assert.match((await res.json()).message,/已停用/);
+  }
 });

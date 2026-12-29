@@ -1,5 +1,3 @@
-import homeworkTemplate from './homework.html';
-import homeworkScript from './homework.js.txt';
 import examTemplate from './exam.html';
 import examScript from './exam.js.txt';
 import panel from './panel.html';
@@ -349,7 +347,6 @@ async function examToken(secret){
 // One authenticated homework library per term. Keep private revisions separate
 // from the public manifest. Only a release/withdrawal can write to GitHub.
 const homeworkId = /^hw-(?:demo|(?!00)\d{2})$/;
-const homeworkStore = env => draftObject(env,'homework-library');
 function homeworkSummary(r) {
   const {id,number,title,description,inbox,filename,hash,revision,phase,visible,releaseId}=r;
   return {id,number,title,description,inbox,filename,hash,revision,phase,visible,releaseId,pending:r.pending?.action};
@@ -427,15 +424,6 @@ async function homeworkService(storage,secret,req){
     }
     throw e;
   }
-}
-
-async function homeworkPage(req,env,key){
-  const session=await read(req,key,'m101');
-  const user=await identity(session.token);
-  requireThat(user.id===session.id,403,'教师账号已切换。');
-  const result=reply(homeworkTemplate.replace('{{csrf}}',session.csrf).replace('{{login}}',user.login),'text/html');
-  result.headers.set('Content-Security-Policy',headers['Content-Security-Policy'].replace("connect-src 'self'","connect-src 'self' https://qiuzhencourse.github.io"));
-  return result;
 }
 
 async function sendPaper(token,id,record,content,homework=null){
@@ -561,6 +549,10 @@ async function manageQuiz(req,env,key,origin,query,operation) {
 
 async function handle(req,env) {
   const {origin,pathname:path,searchParams:query}=new URL(req.url);
+  // Old bookmarks and already-open forms must not change static assignments.
+  if(path==='/homework/26fall' || path==='/homework-ui.js' || path.startsWith('/api/homework/')){
+    throw new Failure(410,'在线发布作业功能已停用。请返回课程网站查看已发布的作业。');
+  }
   const ready=Boolean(env.SESSION_KEY && env.CLIENT_ID && env.CLIENT_SECRET);
   if(req.method==='GET' && [QUIZ+'/status',QUIZ+'/file'].includes(path))return publicQuiz(path,env);
   if(req.method==='GET' && path==='/health')return json({ready});
@@ -570,8 +562,6 @@ async function handle(req,env) {
   requireThat(ready,503,'教师授权服务尚未配置完成。学生本地保存不受影响。');
   const key=await crypto.subtle.importKey('raw',decode(env.SESSION_KEY),'AES-GCM',false,['encrypt','decrypt']);
   if(req.method==='GET' && path==='/exam-ui.js')return reply(examScript,'application/javascript');
-  if(req.method==='GET' && path==='/homework-ui.js')return reply(homeworkScript,'application/javascript');
-  if(req.method==='GET' && path==='/homework/26fall')return homeworkPage(req,env,key);
   const manage=path.match(examPath);
   if(req.method==='GET' && manage)return examPage(req,env,key,manage[1],manage[2],query.get('download')==='1');
   if(req.method==='GET' && [QUIZ+'/preview',QUIZ+'/upload',QUIZ+'/withdraw'].includes(path)) {
@@ -627,10 +617,6 @@ async function handle(req,env) {
     requireThat(user.id===session.id,403,'GitHub 账号已切换，请重新登录。');
     if(path==='/api/me')return json({login:user.login,csrf:session.csrf,exp:session.exp});
     requireThat(data.csrf===session.csrf,403,'请重新打开发布窗口。');
-    const hw=path.match(/^\/api\/homework\/(list|read|draft|release|hide)$/);
-    if(hw)return homeworkStore(env).fetch('https://quiz.internal/homework',{
-      method:'POST',body:JSON.stringify({action:hw[1],id:data.id,data})
-    });
     const exam=path.match(examAction);
     if(exam)return draftObject(env,exam[1]).fetch('https://quiz.internal/draft',{
       method:'POST',body:JSON.stringify({id:exam[1],action:exam[2],data})
