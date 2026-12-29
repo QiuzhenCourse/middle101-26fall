@@ -23,6 +23,11 @@
   margin-block: 1.35rem 0;
 }
 
+.coursework-section.has-divider {
+  border-top: 2px solid var(--border);
+  padding-top: 1rem;
+}
+
 .coursework-section h2,
 .guide-section h2 {
   margin: 0 0 .55rem;
