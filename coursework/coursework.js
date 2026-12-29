@@ -167,19 +167,19 @@ function showReleases(list, entries, emptyMessage, sharedUpload) {
 }
 
 function showUploads(list, catalog) {
-  const entries = [...catalog.homework, ...catalog.exams].filter((entry) => entry.uploadUrl);
-  if (catalog.uploadUrl) {
-    entries.push({ id: "shared-upload", title: "统一收件箱", uploadUrl: catalog.uploadUrl });
-  }
-  document.getElementById("original-inboxes").replaceChildren(...entries.map((entry) => {
+  function inboxCard(entry) {
     const card = releaseCard(entry);
     card.id = entry.id;
     renderInbox(actionsFor(card), entry.uploadUrl, entry.expired);
     return card;
-  }));
+  }
 
-  const current = entries.find((entry) => location.hash === "#" + entry.id);
-  if (current && !current.id.startsWith("hw-")) document.getElementById(current.id).scrollIntoView();
+  // Only homework may move into the collapsible homework archive.
+  original.replaceChildren(...catalog.homework.filter(entry => entry.uploadUrl).map(inboxCard));
+  list.querySelector("#exam-inboxes").append(...catalog.exams.filter(entry => entry.uploadUrl).map(inboxCard));
+  if (catalog.uploadUrl) {
+    list.append(inboxCard({ id: "shared-upload", title: "统一收件箱", uploadUrl: catalog.uploadUrl }));
+  }
 }
 
 async function renderCoursework() {
@@ -212,7 +212,8 @@ const original = homework || document.getElementById("original-inboxes");
 
 function revealAssignment(){
   const id=location.hash.slice(1);
-  const target=id.startsWith("hw-") && document.getElementById(id);
+  const target=document.getElementById(id);
+  if (!id.startsWith("hw-") && !(uploads && uploads.contains(target) && target.matches("article"))) return;
   if(target){
     if(oldWork.contains(target))oldWork.open=true;
     target.scrollIntoView({block:"nearest"});
@@ -265,8 +266,8 @@ Promise.all([renderCoursework(),renderPublished()]).then(()=>{
   const ids=new Set([...document.querySelectorAll("#new-homework article, #old-homework > .coursework-list:first-of-type article")].map(card=>card.id));
   for(const card of original.querySelectorAll("article"))if(ids.has(card.id))card.remove();
   oldWork.hidden=!oldWork.querySelector("article");
-  if(homework && !newWork.childElementCount && !original.childElementCount)
-    resetWithMessage(newWork,"暂无已发布的课后作业。");
+  if(!newWork.childElementCount && !original.childElementCount)
+    resetWithMessage(newWork, uploads ? "暂无课后作业收件箱。" : "暂无已发布的课后作业。");
   revealAssignment();
 });
 const demo = /^demo-[a-z0-9-]{1,32}$/.test(params.get("exam") || "") ? params.get("exam") : "";

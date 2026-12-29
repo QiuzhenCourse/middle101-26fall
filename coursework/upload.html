@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#f8f6ef">
   <title>上传作业或考试文件 · 101 怀柔示范班</title>
   <link rel="stylesheet" href="../style.css?v=b9d5031dda9f">
-  <link rel="stylesheet" href="coursework.css?v=40a7f532237c">
+  <link rel="stylesheet" href="coursework.css?v=10fdf0e02233">
   <script type="application/json" id="inbox-deadlines"></script>
-  <script src="coursework.js?v=a9dff3d9bb78" defer></script>
+  <script src="coursework.js?v=419b539a0773" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到上传入口</a>
@@ -25,36 +25,39 @@
       <a href="student.html">查看学生操作说明</a>
     </header>
 
-    <section class="coursework-section" aria-labelledby="upload-title">
-      <h2 id="upload-title">收件箱入口</h2>
-      <div class="coursework-list" id="uploads">
-        <div class="inbox-group">
-          <div id="new-homework" class="coursework-list" aria-live="polite"></div>
-      <details id="old-homework" class="previous-exams" hidden>
-        <summary>查看之前的作业</summary>
-        <div class="coursework-list"></div>
-      </details>
-          <div id="original-inboxes" class="coursework-list"></div>
-        </div>
-        <details class="previous-exams" id="previous-exams">
-          <summary>查看之前的测试</summary>
-          <article class="coursework-item" id="quiz-02">
-            <h3>第二次测试 · 计算机编程基础</h3>
-            <p>请提交填写好姓名的 <code>.ipynb</code> 答卷。</p>
-            <div class="lesson-actions" data-inbox="https://send2me.cn/Jwk1gUP1/Sae4iM87TgDIug">
-              <a class="button button-primary" href="https://send2me.cn/Jwk1gUP1/Sae4iM87TgDIug">打开坚果云收件箱</a>
+    <div id="uploads">
+      <section class="coursework-section has-divider" aria-labelledby="homework-title">
+        <h2 id="homework-title">课后作业</h2>
+        <div id="new-homework" class="coursework-list" aria-live="polite"></div>
+        <details id="old-homework" class="previous-exams" hidden>
+          <summary>查看之前的作业</summary>
+          <div class="coursework-list"></div>
+        </details>
+        <div id="original-inboxes" class="coursework-list"></div>
+      </section>
+      <section class="coursework-section has-divider" aria-labelledby="exams-title">
+        <h2 id="exams-title">考试</h2>
+        <div class="coursework-list" id="exam-inboxes">
+          <details class="previous-exams" id="previous-exams">
+            <summary>查看之前的测试</summary>
+            <article class="coursework-item" id="quiz-02">
+              <h3>第二次测试 · 计算机编程基础</h3>
+              <p>请提交填写好姓名的 <code>.ipynb</code> 答卷。</p>
+              <div class="lesson-actions" data-inbox="https://send2me.cn/Jwk1gUP1/Sae4iM87TgDIug">
+                <a class="button button-primary" href="https://send2me.cn/Jwk1gUP1/Sae4iM87TgDIug">打开坚果云收件箱</a>
+              </div>
+            </article>
+          </details>
+          <article class="coursework-item" id="quiz-03" data-live-inbox="quiz-03">
+            <h3>第三次测试 · 计算机编程基础</h3>
+            <p><span role="status">正在读取试题…</span></p>
+            <div class="lesson-actions">
+              <button class="button button-disabled" disabled>打开坚果云收件箱</button>
             </div>
           </article>
-        </details>
-        <article class="coursework-item" id="quiz-03" data-live-inbox="quiz-03">
-          <h3>第三次测试 · 计算机编程基础</h3>
-          <p><span role="status">正在读取试题…</span></p>
-          <div class="lesson-actions">
-            <button class="button button-disabled" disabled>打开坚果云收件箱</button>
-          </div>
-        </article>
-      </div>
-    </section>
+        </div>
+      </section>
+    </div>
     <noscript><p>请启用 JavaScript 查看上传入口。</p></noscript>
   </main>
 </body>

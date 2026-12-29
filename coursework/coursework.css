@@ -143,8 +143,6 @@
 #new-homework:empty, #original-inboxes:empty {display:none}
 #old-homework {margin-block:.65rem}
 #old-homework > .coursework-list:not(:empty) {margin-top:.65rem}
-#uploads > .inbox-group {display:grid; gap:.65rem}
-#uploads > .inbox-group > #old-homework {margin:0}
 .previous-exams > summary {
   display: flex;
   align-items: center;
