@@ -7,7 +7,7 @@
   <title>课后作业以及考试 · 101 怀柔示范班</title>
   <link rel="stylesheet" href="../style.css?v=b9d5031dda9f">
   <link rel="stylesheet" href="coursework.css?v=10fdf0e02233">
-  <script src="coursework.js?v=419b539a0773" defer></script>
+  <script src="coursework.js?v=fc14e2fe5b7a" defer></script>
   <script type="module" src="../lite/teacher-ui.js?v=943426ffc2ff"></script>
 </head>
 <body data-teacher-slots-only>
@@ -22,7 +22,7 @@
     <header class="coursework-heading">
       <h1>课后作业以及考试</h1>
       <nav class="lesson-actions" aria-label="作业及考试入口">
-        <a class="button button-primary" href="upload.html?v=08647a18fb20">前往上传页</a>
+        <a class="button button-primary" href="upload.html?v=726ee6ff693a">前往上传页</a>
         <a class="button button-secondary" href="student.html">学生操作说明</a>
         <a class="button button-secondary" href="teacher.html">教师操作说明</a>
       </nav>
@@ -30,6 +30,24 @@
 
     <section class="coursework-section has-divider" aria-labelledby="homework-title">
       <h2 id="homework-title">课后作业</h2>
+      <article class="coursework-item" id="hw-12">
+        <h3>第 12 讲课后作业 · 模块与包</h3>
+        <p><span role="status">作业尚未开放，请在教师通知后刷新页面。</span></p>
+        <div class="quiz-actions">
+          <div class="lesson-actions">
+            <button class="button button-disabled" disabled>下载题目</button>
+            <button class="button button-disabled" disabled>用 JupyterLite 打开</button>
+            <button class="button button-disabled" disabled>前往上传页</button>
+          </div>
+          <template data-teacher-only>
+            <div class="quiz-teacher" role="group" aria-label="第 12 讲教师操作">
+              <strong>教师操作</strong>
+              <a class="button button-primary" href="https://middle101-teacher.qiuzhenpython.workers.dev/assignments/26fall/hw-12/upload" target="_blank" rel="noopener noreferrer">上传作业</a>
+              <a class="button button-secondary" href="https://middle101-teacher.qiuzhenpython.workers.dev/assignments/26fall/hw-12/preview" target="_blank" rel="noopener noreferrer">预览与开放</a>
+            </div>
+          </template>
+        </div>
+      </article>
       <div id="new-homework" class="coursework-list" aria-live="polite"></div>
       <details id="old-homework" class="previous-exams" hidden>
         <summary>查看之前的作业</summary>
@@ -48,7 +66,7 @@
             <div class="lesson-actions">
               <a class="button button-primary" href="/middle101-exams/26fall/quiz-02.ipynb" download="quiz-02.ipynb">下载试题</a>
               <a class="button button-secondary" href="../lite/lab/index.html?exam=quiz-02&amp;v=eb003e64956d7d8ba46d20f70b0736b87d1332fbca2dad584fb5b959b864d59e">用 JupyterLite 打开</a>
-              <a class="button button-secondary" href="upload.html?v=08647a18fb20#quiz-02">前往上传页</a>
+              <a class="button button-secondary" href="upload.html?v=726ee6ff693a#quiz-02">前往上传页</a>
             </div>
           </article>
         </details>

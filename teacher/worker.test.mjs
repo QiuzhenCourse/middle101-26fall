@@ -94,6 +94,25 @@ test('login, authorization, optimistic concurrency and explicit publication',asy
     idFromName: name=>name,
     get: () => ({fetch:(url,opts)=>store.fetch(new Request(url,opts))})
   };
+  const homework='/assignments/26fall/hw-12/';
+  for (const mode of ['upload','preview']) {
+    assert.equal((await request(homework+mode)).status,401);
+    const res=await request(homework+mode,{headers:{Cookie:cookie(finish)}});
+    assert.equal(res.status,200);
+    assert.match(await res.text(),/第 12 讲课后作业 · 模块与包/);
+  }
+  const exercise={id:'hw-12',csrf:me.csrf,previous:'',description:'四道题',filename:'test.ipynb',inbox:'',
+    content:JSON.stringify({nbformat:4,nbformat_minor:5,metadata:{},cells:[{cell_type:'markdown',metadata:{},source:['test']}]})};
+  const hw=(op,fields={})=>post(homework.slice(1)+op,{...exercise,...fields});
+  assert.equal((await hw('draft',{id:'hw-09'})).status,400);
+  assert.equal((await hw('draft',{csrf:''})).status,403);
+  assert.equal((await hw('draft')).status,200);
+  const stagedHW=await (await hw('read')).json();
+  assert.equal(stagedHW.content,exercise.content);
+  assert.equal(stagedHW.title,'模块与包');
+  assert.equal(stagedHW.visible,false);
+  assert.equal((await hw('release',{previous:stagedHW.revision})).status,400);
+  assert.equal((await hw('draft',{previous:stagedHW.revision,inbox:'https://send2me.cn/sample/test',reuse:true})).status,200);
   const quiz = '/exams/quiz-02';
   const status = async () => (await request(quiz+'/status')).json();
   const file = () => request(quiz+'/file');

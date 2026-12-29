@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>第 12 讲课后作业 · 101 怀柔示范班</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#173b36;background:#f8f6ef;font:16px/1.55 system-ui,sans-serif}
+main{max-width:48rem;margin:auto;padding:1.2rem}nav,.row{display:flex;flex-wrap:wrap;gap:.7rem;align-items:center;justify-content:space-between}
+h1{font-size:1.55rem;margin:1rem 0 .4rem}h2{font-size:1.1rem;margin:0}p{margin:.4rem 0}a,summary{color:#08695e}
+form,section,dialog{background:#fffdf8;border:1px solid #cedbd4;border-radius:.65rem;padding:1rem;margin:.8rem 0}
+input,select,textarea{display:block;width:100%;margin:.25rem 0 .75rem;font:inherit;border:1px solid #9aafa8;border-radius:.35rem;padding:.4rem;color:inherit;background:white}
+textarea{resize:vertical}input[type=file]{font-size:.9rem}button{background:#104f45;border:1px solid #104f45;color:white;border-radius:.4rem;font:inherit;font-weight:600;padding:.45rem .85rem;cursor:pointer}
+button.alt{background:transparent;color:#104f45}button:disabled{opacity:.5;cursor:default}label,summary{font-weight:650}summary{cursor:pointer}
+small{color:#52675f}pre,p,a{white-space:pre-wrap;overflow-wrap:anywhere}pre{max-height:18rem;overflow:auto;background:white;padding:.6rem;font: .9rem/1.65 ui-monospace,monospace}
+#message{color:#a13622}#progress{font-weight:600}dialog{margin:auto;width:min(90vw,30rem);color:inherit}dialog::backdrop{background:#052b2677}
+#current,#hint{color:#48645c;font-size:.92rem}.fields{display:grid;grid-template-columns:9rem 1fr;gap:1rem}label{min-width:0}
+@media(max-width:480px){.fields{display:block}}[hidden]{display:none!important}
+</style><script defer src="/assignment-12.js"></script></head>
+<body><main data-csrf="{{csrf}}">
+<nav><a href="https://qiuzhencourse.github.io/middle101-26fall/coursework/#hw-12">← 返回作业与考试</a><span>教师 {{login}}</span></nav>
+<h1>第 12 讲课后作业 · 模块与包</h1>
+<p role="alert" id="message"></p><p role="status" id="progress">正在读取作业…</p>
+<form id="editor" hidden>
+<label>作业说明（选填）<textarea id="description" maxlength="500" rows="2" placeholder="题量、要求或提交说明"></textarea></label>
+<label>本讲坚果云收件箱（开放前必填）<input id="inbox" type="url" placeholder="https://send2me.cn/…"></label>
+<label for="file">选择作业文件</label> <small>Python 笔记本（.ipynb），最大 5 MiB</small>
+<p id="current"></p><input id="file" type="file" accept=".ipynb">
+<div class="row"><small>暂存内容仅教师可见。</small><button type="submit">上传并暂存</button></div>
+</form>
+<section id="review" hidden><h2 id="name"></h2><p id="info"></p><p id="hint"></p>
+<a id="collection" target="_blank" rel="noopener noreferrer">核对收件箱</a>
+<details open><summary>预览作业</summary><pre id="preview"></pre></details>
+<p>请确认内容适合公开。发布后文件会保留在 GitHub 历史中。</p>
+<div class="row"><button id="edit" class="alt">修改作业</button><button id="hide" class="alt">从列表撤回</button><button id="release">对外开放</button><button id="verify" class="alt">重新检查</button></div>
+<p><a href="#" target="_blank" rel="noopener" id="student">查看学生入口</a></p></section>
+<dialog><h2 id="question"></h2><p id="summary"></p><div class="row"><button class="alt" id="cancel">取消</button><button id="confirm">确认开放</button></div></dialog>
+</main></body></html>

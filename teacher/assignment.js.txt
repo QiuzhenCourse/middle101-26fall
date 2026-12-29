@@ -1,0 +1,118 @@
+'use strict';
+const el=id=>document.getElementById(id);
+const site='https://qiuzhencourse.github.io/';
+const folder=site+'middle101-exams/26fall/homework/';
+const phase={draft:'已暂存',public:'已发布',hidden:'已撤回',sending:'正在发布',uncertain:'待核对'};
+const id='hw-12';
+let record={},op;
+function busy(value){
+  for(const e of document.querySelectorAll('button,select,input,textarea')) e.disabled=value;
+}
+async function run(fn){
+  busy(true);el('message').textContent='';
+  try{await fn()}catch(e){el('progress').textContent='';el('message').textContent=e.message||'请刷新窗口后重试。'}
+  finally{busy(false)}
+}
+async function api(action,data={}){
+  const response=await fetch('/api/assignments/26fall/hw-12/'+action,{method:'POST',
+    headers:{'Content-Type':'application/json','X-Middle101':'1'},
+    body:JSON.stringify({...data,csrf:document.querySelector('main').dataset.csrf}),signal:AbortSignal.timeout(65000)});
+  const obj=await response.json();
+  if(!response.ok)throw Error(obj.message||'操作失败，请刷新后重试。');
+  return obj;
+}
+const label=()=> '第 12 讲';
+function edit(){
+  el('description').value=record.description ?? '共 4 题。请依次运行源码格和检查格，保存并提交完成的 .ipynb 文件。';
+  el('inbox').value=record.inbox||'';
+  el('current').textContent=record.filename?'当前文件为 '+record.filename+'。不选新文件将保留原文件。':'';
+  el('file').value='';el('file').required=!record.id;
+  el('editor').hidden=false;el('review').hidden=true;
+  el('progress').textContent=record.visible?'暂存不会改变学生看到的版本。':'暂存后可以预览，学生暂时看不到作业内容。';
+}
+function review(){
+  const r=record;
+  el('review').hidden=false;el('editor').hidden=true;
+  el('name').textContent=label(r)+' · '+r.title;
+  el('info').textContent=r.description;
+  el('hint').textContent=r.filename+' · '+r.hash.slice(0,12)+'\n'+r.inbox;
+  el('collection').hidden=!r.inbox;
+  if(r.inbox)el('collection').href=r.inbox;
+  if(!r.inbox)el('hint').textContent+='请点击「修改作业」，补充收件箱后再开放。';
+  el('preview').textContent=JSON.parse(r.content).cells.map(c=>[].concat(c.source).join('')).join('\n\n');
+  el('student').href=site+'middle101-26fall/coursework/#'+r.id;
+  el('student').hidden=!r.visible;
+  const retry=r.phase==='uncertain',pending=r.phase==='sending';
+  el('edit').hidden=retry||pending;
+  el('release').hidden=!r.inbox||pending||r.phase==='public'||(retry&&r.pending!=='release');
+  el('hide').hidden=!r.visible||pending||(retry&&r.pending!=='hide');
+  el('verify').hidden=!r.releaseId||retry;
+  el('progress').textContent=phase[r.phase]+(r.phase==='draft'?(r.visible?'，学生仍看到上次发布的版本。':'，学生暂不可见。'):retry?'，请重试上次操作。':pending?'，请稍后刷新。':'');
+}
+async function load(upload=false){
+  el('editor').hidden=el('review').hidden=true;
+  record=await api('read',{id});
+  if(!record.id){
+    edit();
+    if(!upload)el('progress').textContent='还没有可预览的作业。请先选择文件并暂存。';
+  }else if(upload && !['uncertain','sending'].includes(record.phase))edit();
+  else review();
+}
+el('edit').onclick=edit;
+el('editor').onsubmit=e=>{
+  e.preventDefault();run(async()=>{
+    const f=el('file').files[0];
+    if(f&&(!/\.ipynb$/i.test(f.name)||f.size>5242880))throw Error('请选择不超过 5 MiB 的 .ipynb 文件。');
+    el('progress').textContent='正在校验并暂存…';
+    const fields={id,previous:record.revision||'',description:el('description').value,inbox:el('inbox').value.trim()};
+    if(f){fields.filename=f.name;fields.content=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer())}
+    else fields.reuse=true;
+    await api('draft',fields);await load();
+  });
+};
+function confirmChange(action){
+  op=action;
+  const hide=action==='hide';
+  el('question').textContent=hide?'确认从作业列表撤回？':'确认对外开放？';
+  el('summary').textContent=label(record)+' · '+record.title+'\n'+(hide?'撤回不删除公开历史、已下载文件或学生答卷。':record.filename+'\n'+record.inbox+'\n发布后将写入公开仓库。');
+  el('confirm').textContent=hide?'确认撤回':'确认开放';
+  document.querySelector('dialog').showModal();
+}
+el('release').onclick=()=>confirmChange('release');
+el('hide').onclick=()=>confirmChange('hide');
+el('cancel').onclick=()=>document.querySelector('dialog').close();
+async function verify(r,start){
+  const get=async path=>{
+    const response=await fetch(folder+path+'?check='+crypto.randomUUID(),{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(11000)});
+    if(!response.ok)throw Error();
+    return response;
+  };
+  while(Date.now()-start<135000){
+    el('progress').textContent='已提交，正在核对学生入口… '+Math.round((Date.now()-start)/1000)+' 秒';
+    try{
+      const meta=await (await get(r.id+'.json')).json();
+      if(meta.releaseId!==r.releaseId)throw Error();
+      const found=(await (await get('index.json')).json()).find(x=>x.id===r.id);
+      if(meta.visible){
+        if(found?.releaseId!==meta.releaseId||found.uploadUrl!==meta.uploadUrl||found.hash!==meta.hash)throw Error();
+        const data=await (await get(r.id+'-'+meta.hash+'.ipynb')).arrayBuffer();
+        const sum=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),b=>b.toString(16).padStart(2,'0')).join('');
+        if(sum!==meta.hash)throw Error();
+      }else if(found)throw Error();
+      el('progress').textContent=(meta.visible?'作业已公开，文件与收件箱链接校验通过。':'已从作业列表撤回。')+'核对完成，用时 '+((Date.now()-start)/1000).toFixed(1)+' 秒。';
+      return;
+    }catch{}
+    await new Promise(resolve=>setTimeout(resolve,3000));
+  }
+  el('progress').textContent='尚未确认公开状态，请稍后点击「重新检查」。';
+}
+el('verify').onclick=()=>run(()=>verify(record,Date.now()));
+el('confirm').onclick=()=>{
+  document.querySelector('dialog').close();run(async()=>{
+    const start=Date.now();
+    el('progress').textContent='正在提交到 GitHub…';
+    const result=await api(op,{id:record.id,previous:record.revision});
+    await load();await verify(result,start);
+  });
+};
+run(()=>load(location.pathname.endsWith('/upload')));

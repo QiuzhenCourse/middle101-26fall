@@ -1,3 +1,5 @@
+import assignmentPage from './assignment.html';
+import assignmentScript from './assignment.js.txt';
 import examTemplate from './exam.html';
 import examScript from './exam.js.txt';
 import panel from './panel.html';
@@ -375,7 +377,8 @@ async function homeworkService(storage,secret,req){
     requireThat(current?.phase!=='uncertain',409,'请先重试未确认的操作。');
     const {title,description,inbox}=data;
     requireThat(typeof title==='string' && title.trim() && title.length<=80 && typeof description==='string' && description.length<=500,400,'请填写作业标题并检查文字长度。');
-    requireThat(typeof inbox==='string' && inboxPattern.test(inbox),400,'请填写面向学生的坚果云收集链接。');
+    requireThat(typeof inbox==='string' && (inboxPattern.test(inbox) ||
+      (id==='hw-12' && inbox==='')),400,'请填写面向学生的坚果云收集链接。');
     const reuse=data.reuse===true && current;
     const content=reuse?contentOf(current):data.content;
     const filename=reuse?current.filename:data.filename;
@@ -394,6 +397,7 @@ async function homeworkService(storage,secret,req){
     return json(homeworkSummary(r));
   }
   requireThat(current && ['release','hide'].includes(action),400,'请先暂存作业。');
+  if(action==='release')requireThat(inboxPattern.test(current.inbox),400,'开放前请先填写本讲的坚果云收件箱并暂存。');
   const r=current;
   if(r.phase==='uncertain')requireThat(r.pending.action===action,409,'请重试上次操作。');
   else {
@@ -562,6 +566,16 @@ async function handle(req,env) {
   requireThat(ready,503,'教师授权服务尚未配置完成。学生本地保存不受影响。');
   const key=await crypto.subtle.importKey('raw',decode(env.SESSION_KEY),'AES-GCM',false,['encrypt','decrypt']);
   if(req.method==='GET' && path==='/exam-ui.js')return reply(examScript,'application/javascript');
+  // A single, named assignment. Retired general-purpose routes stay disabled.
+  if(req.method==='GET' && path==='/assignment-12.js')return reply(assignmentScript,'application/javascript');
+  if(req.method==='GET' && ['/assignments/26fall/hw-12/upload','/assignments/26fall/hw-12/preview'].includes(path)){
+    const session=await read(req,key,'m101');
+    const user=await identity(session.token);
+    requireThat(user.id===session.id,403,'教师账号已切换。');
+    const page=reply(assignmentPage.replace('{{csrf}}',session.csrf).replace('{{login}}',user.login),'text/html');
+    page.headers.set('Content-Security-Policy',headers['Content-Security-Policy'].replace("connect-src 'self'","connect-src 'self' https://qiuzhencourse.github.io"));
+    return page;
+  }
   const manage=path.match(examPath);
   if(req.method==='GET' && manage)return examPage(req,env,key,manage[1],manage[2],query.get('download')==='1');
   if(req.method==='GET' && [QUIZ+'/preview',QUIZ+'/upload',QUIZ+'/withdraw'].includes(path)) {
@@ -617,6 +631,13 @@ async function handle(req,env) {
     requireThat(user.id===session.id,403,'GitHub 账号已切换，请重新登录。');
     if(path==='/api/me')return json({login:user.login,csrf:session.csrf,exp:session.exp});
     requireThat(data.csrf===session.csrf,403,'请重新打开发布窗口。');
+    const assignment=path.match(/^\/api\/assignments\/26fall\/hw-12\/(read|draft|release|hide)$/);
+    if(assignment){
+      requireThat(data.id==='hw-12',400,'请核对作业编号。');
+      return draftObject(env,'hw-12').fetch('https://quiz.internal/homework',{
+        method:'POST',body:JSON.stringify({id:'hw-12',action:assignment[1],data:{...data,title:'模块与包'}})
+      });
+    }
     const exam=path.match(examAction);
     if(exam)return draftObject(env,exam[1]).fetch('https://quiz.internal/draft',{
       method:'POST',body:JSON.stringify({id:exam[1],action:exam[2],data})

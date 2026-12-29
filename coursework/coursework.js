@@ -220,6 +220,21 @@ function revealAssignment(){
   }
 }
 window.addEventListener("hashchange",revealAssignment);
+// The announced lesson stays visible while its private draft is being prepared.
+const lesson12 = document.getElementById("hw-12");
+function fillLesson12(card) {
+  const status = lesson12.querySelector('[role="status"]');
+  const actions = lesson12.querySelector(".lesson-actions");
+  status.textContent = card.querySelector("p")?.textContent ||
+    (uploads ? "请提交完成的 .ipynb 文件。" : "作业已开放。");
+  const active = card.querySelector(".lesson-actions");
+  actions.replaceWith(active);
+  // renderInbox installs a live deadline immediately after its action group.
+  if (uploads) {
+    const deadline = card.querySelector('[role="status"]');
+    if (deadline) active.after(deadline);
+  }
+}
 function publishedCard(item){
   const isDemo=item.id==="hw-demo";
   const title=(isDemo?"模拟作业":"第 "+item.id.slice(3)+" 讲课后作业")+" · "+item.title;
@@ -250,23 +265,29 @@ async function renderPublished(){
         ||!/^https:\/\/send2me\.cn\/[\w-]+\/[\w-]+\/?$/.test(item.uploadUrl))throw Error();
       return publishedCard(item);
     });
-    if(cards.length){
-      newWork.replaceChildren(cards.shift());
+    const current = cards.findIndex(card=>card.id==="hw-12");
+    if (lesson12 && current >= 0) fillLesson12(cards.splice(current,1)[0]);
+    if(cards.length || lesson12){
+      if (!lesson12 || practice) {
+        const first=cards.shift();
+        if (first) newWork.replaceChildren(first);
+      }
       oldWork.querySelector(".coursework-list").replaceChildren(...cards);
       oldWork.append(original);
     }
     revealAssignment();
   }catch{
-    resetWithMessage(newWork,"暂时无法读取新作业，请刷新页面重试。",true);
+    if (lesson12) lesson12.querySelector('[role="status"]').textContent="暂时无法核对开放状态，请刷新页面重试。";
+    else resetWithMessage(newWork,"暂时无法读取新作业，请刷新页面重试。",true);
   }
 }
 // While one of the static catalogs is cached, a migrated assignment may
 // appear in both. Prefer the publisher's version, including its inbox.
 Promise.all([renderCoursework(),renderPublished()]).then(()=>{
-  const ids=new Set([...document.querySelectorAll("#new-homework article, #old-homework > .coursework-list:first-of-type article")].map(card=>card.id));
+  const ids=new Set([...document.querySelectorAll("#hw-12, #new-homework article, #old-homework > .coursework-list:first-of-type article")].map(card=>card.id));
   for(const card of original.querySelectorAll("article"))if(ids.has(card.id))card.remove();
   oldWork.hidden=!oldWork.querySelector("article");
-  if(!newWork.childElementCount && !original.childElementCount)
+  if(!lesson12 && !newWork.childElementCount && !original.childElementCount)
     resetWithMessage(newWork, uploads ? "暂无课后作业收件箱。" : "暂无已发布的课后作业。");
   revealAssignment();
 });
