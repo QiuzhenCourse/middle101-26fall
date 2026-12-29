@@ -199,9 +199,13 @@ async function openQuiz(params) {
   const fs = app.serviceManager.contents;
   const revision = params.get('v') || '';
   const id = params.get('exam');
-  const homework = /^hw-(?:demo|(?!00|09)\d{2})$/.test(id);
+  const homework = /^hw-(?:demo|(?!00)\d{2})$/.test(id);
   if (homework && !/^[a-f0-9]{64}$/.test(revision)) throw Error('作业版本无效，请重新打开作业页。');
-  const filename = hash => 'coursework/' + id + '-' + hash.slice(0,12) + '.ipynb';
+  // Only the original release shares its path with pre-migration student work.
+  // A later revision gets its own file, as with any other homework.
+  const filename = hash => id === 'hw-09' && hash === '388481e4517c67f2f500fe90f00de3a5912b4ca86ad19369c1690f72f75a6ef3'
+    ? 'coursework/homework-09.ipynb'
+    : 'coursework/' + id + '-' + hash.slice(0,12) + '.ipynb';
   const exists = async path => {
     const folder = await fs.get('coursework', {content:true});
     return folder.content.some(file => file.path === path);
@@ -238,6 +242,6 @@ async function openQuiz(params) {
 }
 
 const quizParams = new URLSearchParams(location.search);
-if (location.pathname.endsWith('/lab/index.html') && /^(quiz-0[23]|demo-[a-z0-9-]{1,32}|hw-(?:demo|(?!00|09)\d{2}))$/.test(quizParams.get('exam'))) {
+if (location.pathname.endsWith('/lab/index.html') && /^(quiz-0[23]|demo-[a-z0-9-]{1,32}|hw-(?:demo|(?!00)\d{2}))$/.test(quizParams.get('exam'))) {
   openQuiz(quizParams).catch(error => notice(error.message));
 }

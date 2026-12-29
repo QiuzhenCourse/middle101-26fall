@@ -224,7 +224,7 @@ test('private homework drafts, publication, correction and withdrawal',async t=>
   const library=new QuizPublication({storage:{kv,transactionSync:fn=>fn()}},{});
   const call=async(action,id='hw-10',data={})=>library.fetch(new Request('https://quiz.internal/homework',{method:'POST',body:JSON.stringify({action,id,data})}));
   const draft={title:'求和',description:'模拟',inbox:'https://send2me.cn/a/b',content:JSON.stringify({nbformat:4,nbformat_minor:5,metadata:{},cells:[{cell_type:'markdown',metadata:{},source:['课堂演练']}]}),filename:'example.ipynb',previous:''};
-  for(const id of ['quiz-03','hw-09','hw-00','hw-10/../quiz-03'])assert.equal((await call('draft',id,draft)).status,400);
+  for(const id of ['quiz-03','hw-0','hw-00','hw-10/../quiz-03'])assert.equal((await call('draft',id,draft)).status,400);
   assert.equal((await call('draft','hw-10',{...draft,inbox:'https://example.org'})).status,400);
   const first=await (await call('draft','hw-10',draft)).json();
   assert.equal(first.visible,false);
@@ -263,4 +263,9 @@ test('private homework drafts, publication, correction and withdrawal',async t=>
   assert.equal((await change('hide')).visible,false);
   assert.equal((await change('release')).visible,true);
   assert.equal(counter,4);
+  const ninth=await (await call('draft','hw-09',draft)).json();
+  assert.equal(ninth.number,'09');
+  const migrated=await call('release','hw-09',{previous:ninth.revision});
+  assert.equal(migrated.status,200);
+  assert.equal(tree.get('public/26fall/homework/hw-09-'+ninth.hash+'.ipynb'),draft.content);
 });

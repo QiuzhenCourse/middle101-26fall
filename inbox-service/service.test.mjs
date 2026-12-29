@@ -26,8 +26,22 @@ test("resolve published records afresh without returning form contents",async t=
 });
 test("only accept course origins and known collection redirects",async t=>{
   const mock=t.mock.method(globalThis,"fetch",async url=>url===uploadUrl
-    ? Response.redirect("https://example.invalid/") : Response.json({homework:[{id:"hw-09",uploadUrl}],exams:[]}));
-  assert.equal((await service.fetch(request("hw-09",{}))).status,403);
-  assert.equal((await service.fetch(request("hw-09"))).status,503);
+    ? Response.redirect("https://example.invalid/") : Response.json({homework:[{id:"legacy-entry",uploadUrl}],exams:[]}));
+  assert.equal((await service.fetch(request("legacy-entry",{}))).status,403);
+  assert.equal((await service.fetch(request("legacy-entry"))).status,503);
   assert.equal(mock.mock.callCount(),2);
+});
+
+test("read the migrated homework 09 inbox from the homework index",async t=>{
+  const mock=t.mock.method(globalThis,"fetch",async url=>{
+    if(url.startsWith(origin+"/middle101-exams/26fall/homework/index.json?"))
+      return Response.json([{id:"hw-09",visible:true,uploadUrl}]);
+    if(url===uploadUrl)return Response.redirect(target,301);
+    if(url.endsWith("/meta_info"))return Response.json({status:"ok",data:{duedate:"2026-12-21 13:45:49"}});
+    throw Error("unexpected resource");
+  });
+  const reply=await service.fetch(request("hw-09"));
+  assert.equal(reply.status,200);
+  assert.equal((await reply.json()).url,uploadUrl);
+  assert.equal(mock.mock.callCount(),3);
 });

@@ -187,7 +187,10 @@ async function renderCoursework() {
     const response = await fetch("catalog.json", { cache: "no-cache" });
     if (!response.ok) throw new Error("Catalog request failed");
     const catalog = await response.json();
-    if (homework) showReleases(homework, catalog.homework, "暂无已发布的课后作业。", catalog.uploadUrl);
+    if (homework) {
+      if (catalog.homework.length) showReleases(homework, catalog.homework, "", catalog.uploadUrl);
+      else homework.replaceChildren();
+    }
     if (exams && catalog.exams.length) showReleases(exams, catalog.exams, "", catalog.uploadUrl);
     if (uploads) showUploads(uploads, catalog);
   } catch {
@@ -242,7 +245,7 @@ async function renderPublished(){
     const items=(await r.json()).filter(item=>item.visible && (practice||item.id!=="hw-demo"));
     if(practice)items.sort((a,b)=>Number(b.id==="hw-demo")-Number(a.id==="hw-demo"));
     const cards=items.map(item=>{
-      if(!/^hw-(?:demo|(?!00|09)\d{2})$/.test(item.id)||!/^[a-f0-9]{64}$/.test(item.hash)
+      if(!/^hw-(?:demo|(?!00)\d{2})$/.test(item.id)||!/^[a-f0-9]{64}$/.test(item.hash)
         ||!/^https:\/\/send2me\.cn\/[\w-]+\/[\w-]+\/?$/.test(item.uploadUrl))throw Error();
       return publishedCard(item);
     });
@@ -250,15 +253,22 @@ async function renderPublished(){
       newWork.replaceChildren(cards.shift());
       oldWork.querySelector(".coursework-list").replaceChildren(...cards);
       oldWork.append(original);
-      oldWork.hidden=false;
     }
     revealAssignment();
   }catch{
     resetWithMessage(newWork,"暂时无法读取新作业，请刷新页面重试。",true);
   }
 }
-renderCoursework().then(revealAssignment);
-renderPublished();
+// While one of the static catalogs is cached, a migrated assignment may
+// appear in both. Prefer the publisher's version, including its inbox.
+Promise.all([renderCoursework(),renderPublished()]).then(()=>{
+  const ids=new Set([...document.querySelectorAll("#new-homework article, #old-homework > .coursework-list:first-of-type article")].map(card=>card.id));
+  for(const card of original.querySelectorAll("article"))if(ids.has(card.id))card.remove();
+  oldWork.hidden=!oldWork.querySelector("article");
+  if(homework && !newWork.childElementCount && !original.childElementCount)
+    resetWithMessage(newWork,"暂无已发布的课后作业。");
+  revealAssignment();
+});
 const demo = /^demo-[a-z0-9-]{1,32}$/.test(params.get("exam") || "") ? params.get("exam") : "";
 // Keep deep links to an archived paper and its submission page working.
 const historyPanel = document.getElementById("previous-exams");

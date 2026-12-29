@@ -348,7 +348,7 @@ async function examToken(secret){
 }
 // One authenticated homework library per term. Keep private revisions separate
 // from the public manifest. Only a release/withdrawal can write to GitHub.
-const homeworkId = /^hw-(?:demo|(?!00|09)\d{2})$/;
+const homeworkId = /^hw-(?:demo|(?!00)\d{2})$/;
 const homeworkStore = env => draftObject(env,'homework-library');
 function homeworkSummary(r) {
   const {id,number,title,description,inbox,filename,hash,revision,phase,visible,releaseId}=r;
@@ -363,7 +363,7 @@ async function homeworkService(storage,secret,req){
     return r;
   };
   if(action==='list')return json((kv.get('ids')||[]).map(key=>homeworkSummary(read(key))));
-  requireThat(homeworkId.test(id),400,'请选择 01 至 99 讲，第 09 讲沿用原入口。');
+  requireThat(homeworkId.test(id),400,'请选择 01 至 99 讲。');
   const current=read(id);
   const contentOf=r=>{
     const d=new TextDecoder();

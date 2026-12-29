@@ -30,7 +30,7 @@ function choice(id){
   menu.value=id;
   el('lecture').replaceChildren();
   if(id)el('lecture').add(new Option(id===demo?'模拟作业':'第 '+id.slice(3)+' 讲',id));
-  else for(let n=10;n<=107;n++){
+  else for(let n=10;n<=108;n++){
     const k=String(n>99?n-99:n).padStart(2,'0');
     if(!list.some(r=>r.number===k))el('lecture').add(new Option('第 '+k+' 讲','hw-'+k));
   }

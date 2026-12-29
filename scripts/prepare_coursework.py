@@ -78,6 +78,10 @@ def published_notebooks(catalog):
 
 def main():
     notebooks = published_notebooks(json.loads(CATALOG.read_text(encoding="utf-8")))
+    # Preserve old direct download URLs, bookmarks and local answers. This file
+    # is not a catalog entry; visibility is controlled by the new publisher.
+    if (SOURCE / "homework-09.ipynb").is_file():
+        notebooks.add("homework-09.ipynb")
     from inbox_deadlines import refresh, stage_page
     folder = STATIC_DESTINATION.parent
     refresh(folder)
