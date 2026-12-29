@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#f8f6ef">
   <title>课后作业以及考试 · 101 怀柔示范班</title>
   <link rel="stylesheet" href="../style.css?v=b9d5031dda9f">
-  <link rel="stylesheet" href="coursework.css?v=72026b9a74dd">
-  <script src="coursework.js?v=54324625993b" defer></script>
+  <link rel="stylesheet" href="coursework.css?v=40a7f532237c">
+  <script src="coursework.js?v=da365f8b7b05" defer></script>
   <script type="module" src="../lite/teacher-ui.js?v=943426ffc2ff"></script>
 </head>
 <body data-teacher-slots-only>
@@ -22,14 +22,22 @@
     <header class="coursework-heading">
       <h1>课后作业以及考试</h1>
       <nav class="lesson-actions" aria-label="作业及考试入口">
-        <a class="button button-primary" href="upload.html?v=81b4c13320a7">前往上传页</a>
+        <a class="button button-primary" href="upload.html?v=0cb9c4248af6">前往上传页</a>
         <a class="button button-secondary" href="student.html">学生操作说明</a>
         <a class="button button-secondary" href="teacher.html">教师操作说明</a>
       </nav>
     </header>
 
     <section class="coursework-section" aria-labelledby="homework-title">
-      <h2 id="homework-title">课后作业</h2>
+      <div class="homework-heading">
+        <h2 id="homework-title">课后作业</h2>
+        <template data-teacher-only><a class="button button-primary" href="https://middle101-teacher.qiuzhenpython.workers.dev/homework/26fall" target="_blank" rel="noopener">＋ 发布作业</a></template>
+      </div>
+      <div id="new-homework" class="coursework-list" aria-live="polite"></div>
+      <details id="old-homework" class="previous-exams" hidden>
+        <summary>查看之前的作业</summary>
+        <div class="coursework-list"></div>
+      </details>
       <div class="coursework-list" id="homework" aria-live="polite">正在读取作业列表…</div>
     </section>
     <section class="coursework-section" aria-labelledby="exams-title">
@@ -43,7 +51,7 @@
             <div class="lesson-actions">
               <a class="button button-primary" href="/middle101-exams/26fall/quiz-02.ipynb" download="quiz-02.ipynb">下载试题</a>
               <a class="button button-secondary" href="../lite/lab/index.html?exam=quiz-02&amp;v=eb003e64956d7d8ba46d20f70b0736b87d1332fbca2dad584fb5b959b864d59e">用 JupyterLite 打开</a>
-              <a class="button button-secondary" href="upload.html?v=81b4c13320a7#quiz-02">前往上传页</a>
+              <a class="button button-secondary" href="upload.html?v=0cb9c4248af6#quiz-02">前往上传页</a>
             </div>
           </article>
         </details>

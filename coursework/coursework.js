@@ -144,6 +144,7 @@ function showReleases(list, entries, emptyMessage, sharedUpload) {
 
   const cards = entries.map((entry) => {
     const card = releaseCard(entry);
+    card.id = entry.id;
     const actions = actionsFor(card);
     if (entry.notebook) {
       const download = button("下载题目", "materials/" + encodeURIComponent(entry.notebook), true);
@@ -170,7 +171,7 @@ function showUploads(list, catalog) {
   if (catalog.uploadUrl) {
     entries.push({ id: "shared-upload", title: "统一收件箱", uploadUrl: catalog.uploadUrl });
   }
-  list.prepend(...entries.map((entry) => {
+  document.getElementById("original-inboxes").replaceChildren(...entries.map((entry) => {
     const card = releaseCard(entry);
     card.id = entry.id;
     renderInbox(actionsFor(card), entry.uploadUrl, entry.expired);
@@ -178,7 +179,7 @@ function showUploads(list, catalog) {
   }));
 
   const current = entries.find((entry) => location.hash === "#" + entry.id);
-  if (current) document.getElementById(current.id).scrollIntoView();
+  if (current && !current.id.startsWith("hw-")) document.getElementById(current.id).scrollIntoView();
 }
 
 async function renderCoursework() {
@@ -199,8 +200,65 @@ async function renderCoursework() {
   }
 }
 
-renderCoursework();
 const params = new URLSearchParams(location.search);
+const practice = params.get("practice")==="1";
+const hwFolder = "/middle101-exams/26fall/homework/";
+const newWork = document.getElementById("new-homework");
+const oldWork = document.getElementById("old-homework");
+const original = homework || document.getElementById("original-inboxes");
+
+function revealAssignment(){
+  const id=location.hash.slice(1);
+  const target=id.startsWith("hw-") && document.getElementById(id);
+  if(target){
+    if(oldWork.contains(target))oldWork.open=true;
+    target.scrollIntoView({block:"nearest"});
+  }
+}
+window.addEventListener("hashchange",revealAssignment);
+function publishedCard(item){
+  const isDemo=item.id==="hw-demo";
+  const title=(isDemo?"模拟作业":"第 "+item.id.slice(3)+" 讲课后作业")+" · "+item.title;
+  const card=releaseCard({title,description:item.description});
+  card.id=item.id;
+  const actions=actionsFor(card);
+  if(uploads){
+    renderInbox(actions,item.uploadUrl);
+  }else{
+    const download=button("下载题目",hwFolder+item.id+"-"+item.hash+".ipynb",true);
+    download.download="homework-"+item.id.slice(3)+".ipynb";
+    const query=new URLSearchParams({exam:item.id,v:item.hash});
+    actions.append(download,button("用 JupyterLite 打开","../lite/lab/index.html?"+query),
+      button("前往上传页","upload.html"+(isDemo?"?practice=1":"")+"#"+item.id));
+  }
+  return card;
+}
+async function renderPublished(){
+  if(!newWork)return;
+  try{
+    const r=await fetch(hwFolder+"index.json?check="+crypto.randomUUID(),{
+      cache:"no-store",credentials:"omit",redirect:"error",signal:AbortSignal.timeout(12000)});
+    if(!r.ok)throw Error();
+    const items=(await r.json()).filter(item=>item.visible && (practice||item.id!=="hw-demo"));
+    if(practice)items.sort((a,b)=>Number(b.id==="hw-demo")-Number(a.id==="hw-demo"));
+    const cards=items.map(item=>{
+      if(!/^hw-(?:demo|(?!00|09)\d{2})$/.test(item.id)||!/^[a-f0-9]{64}$/.test(item.hash)
+        ||!/^https:\/\/send2me\.cn\/[\w-]+\/[\w-]+\/?$/.test(item.uploadUrl))throw Error();
+      return publishedCard(item);
+    });
+    if(cards.length){
+      newWork.replaceChildren(cards.shift());
+      oldWork.querySelector(".coursework-list").replaceChildren(...cards);
+      oldWork.append(original);
+      oldWork.hidden=false;
+    }
+    revealAssignment();
+  }catch{
+    resetWithMessage(newWork,"暂时无法读取新作业，请刷新页面重试。",true);
+  }
+}
+renderCoursework().then(revealAssignment);
+renderPublished();
 const demo = /^demo-[a-z0-9-]{1,32}$/.test(params.get("exam") || "") ? params.get("exam") : "";
 // Keep deep links to an archived paper and its submission page working.
 const historyPanel = document.getElementById("previous-exams");

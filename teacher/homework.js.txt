@@ -1,0 +1,139 @@
+'use strict';
+const el=id=>document.getElementById(id);
+const site='https://qiuzhencourse.github.io/';
+const folder=site+'middle101-exams/26fall/homework/';
+const phase={draft:'已暂存',public:'已发布',hidden:'已撤回',sending:'正在发布',uncertain:'待核对'};
+const demo='hw-demo';
+let record={},list=[],op;
+function busy(value){
+  for(const e of document.querySelectorAll('button,select,input,textarea')) e.disabled=value;
+  el('lecture').disabled=value||!!record.id||el('library').value===demo;
+}
+async function run(fn){
+  busy(true);el('message').textContent='';
+  try{await fn()}catch(e){el('progress').textContent='';el('message').textContent=e.message||'请刷新窗口后重试。'}
+  finally{busy(false)}
+}
+async function api(action,data={}){
+  const response=await fetch('/api/homework/'+action,{method:'POST',
+    headers:{'Content-Type':'application/json','X-Middle101':'1'},
+    body:JSON.stringify({...data,csrf:document.querySelector('main').dataset.csrf}),signal:AbortSignal.timeout(65000)});
+  const obj=await response.json();
+  if(!response.ok)throw Error(obj.message||'操作失败，请刷新后重试。');
+  return obj;
+}
+const label=r=>r.id===demo?'模拟作业':'第 '+r.number+' 讲';
+function choice(id){
+  const menu=el('library');menu.replaceChildren(new Option('新建作业',''));
+  for(const r of list)menu.add(new Option(label(r)+' · '+r.title+'（'+phase[r.phase]+'）',r.id));
+  if(!list.some(r=>r.id===demo))menu.add(new Option('模拟作业 · 发布演练',demo));
+  menu.value=id;
+  el('lecture').replaceChildren();
+  if(id)el('lecture').add(new Option(id===demo?'模拟作业':'第 '+id.slice(3)+' 讲',id));
+  else for(let n=10;n<=107;n++){
+    const k=String(n>99?n-99:n).padStart(2,'0');
+    if(!list.some(r=>r.number===k))el('lecture').add(new Option('第 '+k+' 讲','hw-'+k));
+  }
+}
+function edit(){
+  for(const k of ['title','description','inbox'])el(k).value=record[k]||'';
+  el('current').textContent=record.filename?'当前文件为 '+record.filename+'。不选新文件将保留原文件。':'';
+  el('file').value='';el('file').required=!record.id;
+  el('editor').hidden=false;el('review').hidden=true;
+  el('example').hidden=el('library').value!==demo;
+  el('progress').textContent=el('example').hidden?'暂存后可以预览。再次暂存不会改变学生看到的版本。':'演练仅在模拟入口显示。请勿上传真实答卷。';
+}
+function review(){
+  const r=record;
+  el('review').hidden=false;el('editor').hidden=true;
+  el('name').textContent=label(r)+' · '+r.title;
+  el('info').textContent=r.description;
+  el('hint').textContent=r.filename+' · '+r.hash.slice(0,12)+'\n'+r.inbox;
+  el('collection').href=r.inbox;
+  el('preview').textContent=JSON.parse(r.content).cells.map(c=>[].concat(c.source).join('')).join('\n\n');
+  el('student').href=site+'middle101-26fall/coursework/'+(r.id===demo?'?practice=1':'')+'#'+r.id;
+  el('student').hidden=!r.visible;
+  const retry=r.phase==='uncertain',pending=r.phase==='sending';
+  el('edit').hidden=retry||pending;
+  el('release').hidden=pending||r.phase==='public'||(retry&&r.pending!=='release');
+  el('hide').hidden=!r.visible||pending||(retry&&r.pending!=='hide');
+  el('verify').hidden=!r.releaseId||retry;
+  el('progress').textContent=phase[r.phase]+(r.phase==='draft'?(r.visible?'，学生仍看到上次发布的版本。':'，学生暂不可见。'):retry?'，请重试上次操作。':pending?'，请稍后刷新。':'');
+}
+async function load(id=''){
+  el('editor').hidden=el('review').hidden=true;
+  record={};list=await api('list');choice(id);
+  if(list.some(r=>r.id===id)){
+    record=await api('read',{id});review();
+  }else edit();
+}
+el('library').onchange=()=>run(()=>load(el('library').value));
+el('edit').onclick=edit;
+el('example').onclick=()=>{
+  const content={nbformat:4,nbformat_minor:5,metadata:{kernelspec:{name:'python3',language:'python',display_name:'Python 3'}},
+    cells:[{cell_type:'markdown',metadata:{},id:'intro',source:['# 模拟作业 · 数字求和\n仅用于发布演练，不计成绩。请勿提交文件。']},
+    {cell_type:'code',metadata:{},id:'sum',execution_count:null,outputs:[],source:['print(sum(range(1, 11)))']}]};
+  const transfer=new DataTransfer();
+  transfer.items.add(new File([JSON.stringify(content,null,2)],'homework-demo.ipynb',{type:'application/x-ipynb+json'}));
+  el('file').files=transfer.files;
+  el('title').value='数字求和';
+  el('description').value='发布演练，不计成绩。请勿提交文件。';
+};
+el('editor').onsubmit=e=>{
+  e.preventDefault();run(async()=>{
+    const f=el('file').files[0],id=el('lecture').value;
+    if(!id)throw Error('请选择讲次。');
+    if(f&&(!/\.ipynb$/i.test(f.name)||f.size>5242880))throw Error('请选择不超过 5 MiB 的 .ipynb 文件。');
+    el('progress').textContent='正在校验并暂存…';
+    const fields={id,previous:record.revision||'',title:el('title').value,description:el('description').value,inbox:el('inbox').value.trim()};
+    if(f){fields.filename=f.name;fields.content=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer())}
+    else fields.reuse=true;
+    await api('draft',fields);await load(id);
+  });
+};
+function confirmChange(action){
+  op=action;
+  const hide=action==='hide';
+  el('question').textContent=hide?'确认从作业列表撤回？':'确认对外开放？';
+  el('summary').textContent=label(record)+' · '+record.title+'\n'+(hide?'撤回不删除公开历史、已下载文件或学生答卷。':record.filename+'\n'+record.inbox+'\n发布后将写入公开仓库。');
+  el('confirm').textContent=hide?'确认撤回':'确认开放';
+  document.querySelector('dialog').showModal();
+}
+el('release').onclick=()=>confirmChange('release');
+el('hide').onclick=()=>confirmChange('hide');
+el('cancel').onclick=()=>document.querySelector('dialog').close();
+async function verify(r,start){
+  const get=async path=>{
+    const response=await fetch(folder+path+'?check='+crypto.randomUUID(),{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(11000)});
+    if(!response.ok)throw Error();
+    return response;
+  };
+  while(Date.now()-start<135000){
+    el('progress').textContent='已提交，正在核对学生入口… '+Math.round((Date.now()-start)/1000)+' 秒';
+    try{
+      const meta=await (await get(r.id+'.json')).json();
+      if(meta.releaseId!==r.releaseId)throw Error();
+      const found=(await (await get('index.json')).json()).find(x=>x.id===r.id);
+      if(meta.visible){
+        if(found?.releaseId!==meta.releaseId||found.uploadUrl!==meta.uploadUrl||found.hash!==meta.hash)throw Error();
+        const data=await (await get(r.id+'-'+meta.hash+'.ipynb')).arrayBuffer();
+        const sum=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),b=>b.toString(16).padStart(2,'0')).join('');
+        if(sum!==meta.hash)throw Error();
+      }else if(found)throw Error();
+      el('progress').textContent=(meta.visible?'作业已公开，文件与收件箱链接校验通过。':'已从作业列表撤回。')+'核对完成，用时 '+((Date.now()-start)/1000).toFixed(1)+' 秒。';
+      return;
+    }catch{}
+    await new Promise(resolve=>setTimeout(resolve,3000));
+  }
+  el('progress').textContent='尚未确认公开状态，请稍后点击「重新检查」。';
+}
+el('verify').onclick=()=>run(()=>verify(record,Date.now()));
+el('confirm').onclick=()=>{
+  document.querySelector('dialog').close();run(async()=>{
+    const start=Date.now();
+    el('progress').textContent='正在提交到 GitHub…';
+    const result=await api(op,{id:record.id,previous:record.revision});
+    await load(record.id);await verify(result,start);
+  });
+};
+run(()=>load(new URLSearchParams(location.search).get('practice')==='1'?demo:''));

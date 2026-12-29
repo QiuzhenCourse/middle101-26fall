@@ -1,3 +1,5 @@
+import homeworkTemplate from './homework.html';
+import homeworkScript from './homework.js.txt';
 import examTemplate from './exam.html';
 import examScript from './exam.js.txt';
 import panel from './panel.html';
@@ -226,6 +228,10 @@ export class QuizPublication {
   }
 
   async fetch(request) {
+    if(new URL(request.url).pathname==='/homework'){
+      try{return await homeworkService(this.storage,this.examApp,request)}
+      catch(e){return json({message:e instanceof Failure?e.message:'作业操作未完成，请重新打开窗口核对。'},e instanceof Failure?e.status:502)}
+    }
     if(new URL(request.url).pathname==='/draft') {
       try{return await this.draft(request)}
       catch(e){return json({message:e instanceof Failure?e.message:'未能完成考试操作，请刷新窗口核对。'},e instanceof Failure?e.status:502)}
@@ -340,7 +346,99 @@ async function examToken(secret){
   requireThat(token.ok,403,'考试仓库未授予内容写入权限。');
   return (await token.json()).token;
 }
-async function sendPaper(token,id,record,content){
+// One authenticated homework library per term. Keep private revisions separate
+// from the public manifest. Only a release/withdrawal can write to GitHub.
+const homeworkId = /^hw-(?:demo|(?!00|09)\d{2})$/;
+const homeworkStore = env => draftObject(env,'homework-library');
+function homeworkSummary(r) {
+  const {id,number,title,description,inbox,filename,hash,revision,phase,visible,releaseId}=r;
+  return {id,number,title,description,inbox,filename,hash,revision,phase,visible,releaseId,pending:r.pending?.action};
+}
+async function homeworkService(storage,secret,req){
+  const {kv}=storage;
+  const {action,id,data={}}=await req.json();
+  const read=key=>{
+    const r=kv.get(key);
+    if(r?.phase==='sending' && Date.now()-r.started>210000)r.phase='uncertain';
+    return r;
+  };
+  if(action==='list')return json((kv.get('ids')||[]).map(key=>homeworkSummary(read(key))));
+  requireThat(homeworkId.test(id),400,'请选择 01 至 99 讲，第 09 讲沿用原入口。');
+  const current=read(id);
+  const contentOf=r=>{
+    const d=new TextDecoder();
+    let text='';
+    for(let i=0;i<r.chunks;i++)text+=d.decode(kv.get(id+':'+i),{stream:true});
+    return text+d.decode();
+  };
+  if(action==='read')return json(current?{...homeworkSummary(current),content:contentOf(current)}:{});
+  requireThat((current?.revision||'')===data.previous,409,'作业已更新，请重新打开并核对。');
+  requireThat(current?.phase!=='sending',409,'正在发布，请稍后检查。');
+  if(action==='draft'){
+    requireThat(current?.phase!=='uncertain',409,'请先重试未确认的操作。');
+    const {title,description,inbox}=data;
+    requireThat(typeof title==='string' && title.trim() && title.length<=80 && typeof description==='string' && description.length<=500,400,'请填写作业标题并检查文字长度。');
+    requireThat(typeof inbox==='string' && inboxPattern.test(inbox),400,'请填写面向学生的坚果云收集链接。');
+    const reuse=data.reuse===true && current;
+    const content=reuse?contentOf(current):data.content;
+    const filename=reuse?current.filename:data.filename;
+    requireThat(typeof filename==='string' && filename.length<=255 && /\.ipynb$/i.test(filename),400,'请选择作业文件。');
+    const hash=await validateQuiz({filename,content});
+    const bytes=enc.encode(content),size=512*1024;
+    const r={id,number:id.slice(3),title:title.trim(),description:description.trim(),filename,hash,
+      inbox,chunks:Math.ceil(bytes.length/size),revision:crypto.randomUUID(),phase:'draft',
+      visible:!!current?.visible,releaseId:current?.releaseId||''};
+    storage.transactionSync(()=>{
+      requireThat((read(id)?.revision||'')===data.previous && read(id)?.phase===current?.phase,409,'作业已变动，请刷新后再试。');
+      for(let i=0;i<r.chunks;i++)kv.put(id+':'+i,bytes.slice(i*size,(i+1)*size));
+      for(let i=r.chunks;i<(current?.chunks||0);i++)kv.delete(id+':'+i);
+      kv.put(id,r);kv.put('ids',[id,...(kv.get('ids')||[]).filter(key=>key!==id)]);
+    });
+    return json(homeworkSummary(r));
+  }
+  requireThat(current && ['release','hide'].includes(action),400,'请先暂存作业。');
+  const r=current;
+  if(r.phase==='uncertain')requireThat(r.pending.action===action,409,'请重试上次操作。');
+  else {
+    requireThat(action==='hide'?r.visible:r.phase==='draft'||!r.visible,409,'状态已改变，请刷新。');
+    r.pending={action,time:Date.now(),key:crypto.randomUUID(),before:r.phase};
+  }
+  r.phase='sending';r.started=Date.now();r.attempt=crypto.randomUUID();
+  kv.put(id,r);
+  let sending=false;
+  try {
+    const token=await examToken(secret);
+    const visible=action==='release';
+    const published=visible?{id,title:r.title,description:r.description,hash:r.hash,uploadUrl:r.inbox}:r.published;
+    const next={...published,visible,publishedAt:r.pending.time,releaseId:r.pending.key};
+    sending=true;
+    const commit=await sendPaper(token,id,r,visible?contentOf(r):null,next);
+    requireThat(read(id).attempt===r.attempt,409,'请重新检查作业状态。');
+    r.phase=visible?'public':(r.pending.before==='draft'?'draft':'hidden');
+    r.visible=visible;r.published=next;r.releaseId=next.releaseId;
+    r.revision=crypto.randomUUID();
+    delete r.pending;
+    kv.put(id,r);
+    return json({commit,...next});
+  }catch(e){
+    if(read(id).attempt===r.attempt){
+      r.phase=sending?'uncertain':r.pending.before;
+      kv.put(id,r);
+    }
+    throw e;
+  }
+}
+
+async function homeworkPage(req,env,key){
+  const session=await read(req,key,'m101');
+  const user=await identity(session.token);
+  requireThat(user.id===session.id,403,'教师账号已切换。');
+  const result=reply(homeworkTemplate.replace('{{csrf}}',session.csrf).replace('{{login}}',user.login),'text/html');
+  result.headers.set('Content-Security-Policy',headers['Content-Security-Policy'].replace("connect-src 'self'","connect-src 'self' https://qiuzhencourse.github.io"));
+  return result;
+}
+
+async function sendPaper(token,id,record,content,homework=null){
   const base=API+'/repos/'+examRepo+'/git/';
   async function call(path,method='GET',data){
     const r=await githubRequest(base+path,{method,headers:{'User-Agent':'Middle101-Exams',Authorization:'Bearer '+token,
@@ -351,13 +449,26 @@ async function sendPaper(token,id,record,content){
   const head=(await call('ref/heads/main')).object.sha;
   const snapshot=await call('trees/'+head+'?recursive=1');
   requireThat(!snapshot.truncated,409,'请核对考试目录。');
-  const stem='public/26fall/'+id;
-  const files=[{path:stem+'.ipynb',content}];
-  if(record.inbox)files.push({path:stem+'.json',content:JSON.stringify({hash:record.hash,uploadUrl:record.inbox})});
+  const stem='public/26fall/'+(homework?'homework/':'')+id;
+  const files=[];
+  if(homework){
+    requireThat(homeworkId.test(id) && homework.id===id,400,'作业编号错误。');
+    const entry=snapshot.tree.find(f=>f.path===stem+'.json');
+    if(entry){
+      const prior=JSON.parse(new TextDecoder().decode(decode((await call('blobs/'+entry.sha)).content)));
+      if(prior.releaseId===homework.releaseId)return head;
+      requireThat(prior.releaseId===record.releaseId,409,'已发布的作业发生变化，请核对版本。');
+    }else requireThat(!record.releaseId,409,'原作业记录缺失，请检查仓库。');
+    if(homework.visible)files.push({path:stem+'-'+record.hash+'.ipynb',content});
+    files.push({path:stem+'.json',content:JSON.stringify(homework)});
+  }else{
+    files.push({path:stem+'.ipynb',content});
+    if(record.inbox)files.push({path:stem+'.json',content:JSON.stringify({hash:record.hash,uploadUrl:record.inbox})});
+  }
   const entries=files.map(file=>({...file,type:'blob',mode:'100644'}));
   const tree=await call('trees','POST',{base_tree:snapshot.sha,tree:entries});
   if(snapshot.sha===tree.sha)return head;
-  requireThat(!snapshot.tree.some(f=>files.some(x=>x.path===f.path)),409,'公开目录中已有其他版本，已停止覆盖。');
+  if(!homework)requireThat(!snapshot.tree.some(f=>files.some(x=>x.path===f.path)),409,'公开目录中已有其他版本，已停止覆盖。');
   const commit=await call('commits','POST',{tree:tree.sha,parents:[head],message:'Publish 26fall '+id+' · '+record.hash.slice(0,12)});
   await call('refs/heads/main','PATCH',{sha:commit.sha,force:false});
   return commit.sha;
@@ -459,6 +570,8 @@ async function handle(req,env) {
   requireThat(ready,503,'教师授权服务尚未配置完成。学生本地保存不受影响。');
   const key=await crypto.subtle.importKey('raw',decode(env.SESSION_KEY),'AES-GCM',false,['encrypt','decrypt']);
   if(req.method==='GET' && path==='/exam-ui.js')return reply(examScript,'application/javascript');
+  if(req.method==='GET' && path==='/homework-ui.js')return reply(homeworkScript,'application/javascript');
+  if(req.method==='GET' && path==='/homework/26fall')return homeworkPage(req,env,key);
   const manage=path.match(examPath);
   if(req.method==='GET' && manage)return examPage(req,env,key,manage[1],manage[2],query.get('download')==='1');
   if(req.method==='GET' && [QUIZ+'/preview',QUIZ+'/upload',QUIZ+'/withdraw'].includes(path)) {
@@ -514,6 +627,10 @@ async function handle(req,env) {
     requireThat(user.id===session.id,403,'GitHub 账号已切换，请重新登录。');
     if(path==='/api/me')return json({login:user.login,csrf:session.csrf,exp:session.exp});
     requireThat(data.csrf===session.csrf,403,'请重新打开发布窗口。');
+    const hw=path.match(/^\/api\/homework\/(list|read|draft|release|hide)$/);
+    if(hw)return homeworkStore(env).fetch('https://quiz.internal/homework',{
+      method:'POST',body:JSON.stringify({action:hw[1],id:data.id,data})
+    });
     const exam=path.match(examAction);
     if(exam)return draftObject(env,exam[1]).fetch('https://quiz.internal/draft',{
       method:'POST',body:JSON.stringify({id:exam[1],action:exam[2],data})

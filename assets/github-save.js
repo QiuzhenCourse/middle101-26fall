@@ -199,6 +199,8 @@ async function openQuiz(params) {
   const fs = app.serviceManager.contents;
   const revision = params.get('v') || '';
   const id = params.get('exam');
+  const homework = /^hw-(?:demo|(?!00|09)\d{2})$/.test(id);
+  if (homework && !/^[a-f0-9]{64}$/.test(revision)) throw Error('作业版本无效，请重新打开作业页。');
   const filename = hash => 'coursework/' + id + '-' + hash.slice(0,12) + '.ipynb';
   const exists = async path => {
     const folder = await fs.get('coursework', {content:true});
@@ -209,18 +211,19 @@ async function openQuiz(params) {
     return open(filename(revision));
   }
 
-  const response = await fetch('/middle101-exams/26fall/' + id + '.ipynb?v=' + encodeURIComponent(revision), {
+  const stem = homework ? 'homework/' + id + '-' + revision : id;
+  const response = await fetch('/middle101-exams/26fall/' + stem + '.ipynb?v=' + encodeURIComponent(revision), {
     cache:'no-store', credentials:'omit', redirect:'error', signal:AbortSignal.timeout(20000)
   });
-  if (!response.ok) throw new Error('未能读取试卷，请刷新作业与考试页面后重试。');
+  if (!response.ok) throw new Error('未能读取题目，请刷新作业与考试页面后重试。');
   const bytes = await response.arrayBuffer();
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
   const hash = Array.from(digest, byte => byte.toString(16).padStart(2,'0')).join('');
-  if (revision && hash !== revision) throw new Error('试卷版本不一致，请刷新作业与考试页面后重试。');
+  if (revision && hash !== revision) throw new Error('题目版本不一致，请刷新作业与考试页面后重试。');
   const path = filename(hash);
   const content = JSON.parse(new TextDecoder().decode(bytes));
   if (content.nbformat !== 4 || !Array.isArray(content.cells) || !content.cells.length) {
-    throw new Error('试卷格式有误，请联系教师。');
+    throw new Error('题目格式有误，请联系教师。');
   }
   content.metadata.kernelspec = {name:'python', display_name:'Python (Pyodide)', language:'python'};
   if (!await exists(path)) {
@@ -235,6 +238,6 @@ async function openQuiz(params) {
 }
 
 const quizParams = new URLSearchParams(location.search);
-if (location.pathname.endsWith('/lab/index.html') && /^(quiz-0[23]|demo-[a-z0-9-]{1,32})$/.test(quizParams.get('exam'))) {
+if (location.pathname.endsWith('/lab/index.html') && /^(quiz-0[23]|demo-[a-z0-9-]{1,32}|hw-(?:demo|(?!00|09)\d{2}))$/.test(quizParams.get('exam'))) {
   openQuiz(quizParams).catch(error => notice(error.message));
 }

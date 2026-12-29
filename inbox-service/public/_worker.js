@@ -20,6 +20,11 @@ async function publishedUrl(id, signal) {
     const record = await read(origin + "/middle101-exams/26fall/" + id + ".json", signal);
     return record.uploadUrl;
   }
+  if (/^hw-(?:demo|(?!00|09)\d{2})$/.test(id)) {
+    const items=await read(origin+"/middle101-exams/26fall/homework/index.json?check="+crypto.randomUUID(),signal);
+    const item=items.find(entry=>entry.id===id&&entry.visible);
+    if(item)return item.uploadUrl;
+  }
   const catalog = await read(root + "catalog.json",signal);
   if (id === "shared-upload") return catalog.uploadUrl;
   return [...catalog.homework,...catalog.exams].find(entry=>entry.id===id)?.uploadUrl;

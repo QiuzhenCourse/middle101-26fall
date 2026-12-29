@@ -218,3 +218,49 @@ test('login, authorization, optimistic concurrency and explicit publication',asy
   const signout=await post('logout');
   assert.match(signout.headers.getSetCookie()[0],/Max-Age=0/);
 });
+
+test('private homework drafts, publication, correction and withdrawal',async t=>{
+  const kv=new Map();kv.put=(k,v)=>kv.set(k,structuredClone(v));
+  const library=new QuizPublication({storage:{kv,transactionSync:fn=>fn()}},{});
+  const call=async(action,id='hw-10',data={})=>library.fetch(new Request('https://quiz.internal/homework',{method:'POST',body:JSON.stringify({action,id,data})}));
+  const draft={title:'求和',description:'模拟',inbox:'https://send2me.cn/a/b',content:JSON.stringify({nbformat:4,nbformat_minor:5,metadata:{},cells:[{cell_type:'markdown',metadata:{},source:['课堂演练']}]}),filename:'example.ipynb',previous:''};
+  for(const id of ['quiz-03','hw-09','hw-00','hw-10/../quiz-03'])assert.equal((await call('draft',id,draft)).status,400);
+  assert.equal((await call('draft','hw-10',{...draft,inbox:'https://example.org'})).status,400);
+  const first=await (await call('draft','hw-10',draft)).json();
+  assert.equal(first.visible,false);
+  assert.equal((await call('draft','hw-11',draft)).status,200);
+  assert.equal((await call('draft','hw-10',draft)).status,409);
+  assert.equal((await (await call('list')).json()).length,2);
+  assert.equal((await (await call('read')).json()).content,draft.content);
+  assert.equal((await call('release','hw-10',{previous:first.revision})).status,503);
+  assert.equal((await call('hide','hw-10',{previous:first.revision})).status,409);
+  assert.equal((await request('/homework/26fall')).status,401);
+  const tree=new Map();let counter=0;
+  t.mock.method(globalThis,'fetch',async (url,opts)=>{
+    const path=new URL(url).pathname.split('/git/')[1];
+    const body=opts.body?JSON.parse(opts.body):{};
+    if(!path && url.endsWith('/installation'))return Response.json({id:1,account:{login:'QiuzhenCourse'},repository_selection:'selected'});
+    if(!path && url.endsWith('/access_tokens'))return Response.json({token:'fixture'});
+    if(path==='ref/heads/main')return Response.json({object:{sha:'head'}});
+    if(path==='trees/head')return Response.json({tree:[...tree.keys()].map(key=>({path:key,sha:'entry'})),sha:'base'});
+    if(path==='blobs/entry')return Response.json({content:Buffer.from(tree.get('public/26fall/homework/hw-10.json')).toString('base64')});
+    if(path==='trees'){for(const f of body.tree)tree.set(f.path,f.content);return Response.json({sha:'tree'})}
+    if(path==='commits')return Response.json({sha:'revision'+ ++counter});
+    if(path==='refs/heads/main')return Response.json({});
+    throw Error('unexpected path');
+  });
+  const {privateKey}=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
+  library.examApp=JSON.stringify({id:1,key:Buffer.from(await crypto.subtle.exportKey('pkcs8',privateKey)).toString('base64')});
+  const change=async(action,params={})=>{
+    const r=await call(action,'hw-10',{previous:kv.get('hw-10').revision,...params});
+    assert.equal(r.status,200);return r.json();
+  };
+  const item=await change('release');
+  assert.equal(item.visible,true);
+  assert.equal(tree.get('public/26fall/homework/hw-10-'+item.hash+'.ipynb'),draft.content);
+  assert.equal((await change('draft',{title:'修订',description:'',inbox:draft.inbox,reuse:true})).hash,item.hash);
+  const changed=await change('release');assert.equal(changed.title,'修订');
+  assert.equal((await change('hide')).visible,false);
+  assert.equal((await change('release')).visible,true);
+  assert.equal(counter,4);
+});

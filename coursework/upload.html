@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#f8f6ef">
   <title>上传作业或考试文件 · 101 怀柔示范班</title>
   <link rel="stylesheet" href="../style.css?v=b9d5031dda9f">
-  <link rel="stylesheet" href="coursework.css?v=72026b9a74dd">
+  <link rel="stylesheet" href="coursework.css?v=40a7f532237c">
   <script type="application/json" id="inbox-deadlines"></script>
-  <script src="coursework.js?v=54324625993b" defer></script>
+  <script src="coursework.js?v=da365f8b7b05" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到上传入口</a>
@@ -28,6 +28,14 @@
     <section class="coursework-section" aria-labelledby="upload-title">
       <h2 id="upload-title">收件箱入口</h2>
       <div class="coursework-list" id="uploads">
+        <div class="inbox-group">
+          <div id="new-homework" class="coursework-list" aria-live="polite"></div>
+      <details id="old-homework" class="previous-exams" hidden>
+        <summary>查看之前的作业</summary>
+        <div class="coursework-list"></div>
+      </details>
+          <div id="original-inboxes" class="coursework-list"></div>
+        </div>
         <details class="previous-exams" id="previous-exams">
           <summary>查看之前的测试</summary>
           <article class="coursework-item" id="quiz-02">
