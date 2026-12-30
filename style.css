@@ -336,14 +336,6 @@ h1, h2, h3 { color: var(--navy); }
   border-color: var(--blue);
   box-shadow: 0 0 0 3px #dcecfb;
 }
-.intro .button-primary, .coursework-heading .button-primary {
-  color: #14334d;
-  background: var(--yellow);
-  border-color: #f3c636;
-}
-.intro .button-primary:hover, .coursework-heading .button-primary:hover {
-  background: #ffcb29;
-}
 @media print {
   .site-header, .site-header .term { color: var(--navy); background: white; }
 }
