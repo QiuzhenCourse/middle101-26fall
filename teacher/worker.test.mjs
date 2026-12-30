@@ -7,15 +7,15 @@ const code=readFileSync(new URL('worker.mjs',import.meta.url),'utf8').replace(
     'const '+name+'='+JSON.stringify(readFileSync(new URL(path, import.meta.url),'utf8'))+';'
 );
 const {default:worker, QuizPublication}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
-const env={CLIENT_ID:'fixture',CLIENT_SECRET:'test',SESSION_KEY:Buffer.alloc(32,11).toString('base64')};
+const env={COURSE_CLIENT_ID:'fixture',COURSE_CLIENT_SECRET:'test',SESSION_KEY:Buffer.alloc(32,11).toString('base64')};
 const base='https://test.example.com';
-const gh='/repos/QiuzhenPython/middle101-26fall';
+const gh='/repos/QiuzhenCourse/middle101-26fall';
 const path='source/lecture-02.ipynb', sha='b'.repeat(40);
 const content=JSON.stringify({nbformat:4,metadata:{},cells:[{cell_type:'markdown',source:'hello'}]});
 const msg={path,sha,content,message:'更新讲义'};
 function request(path,init,config=env){return worker.fetch(new Request(base+path,init),config)}
 test('login, authorization, optimistic concurrency and explicit publication',async t=>{
-  let current=sha,write=true,posted=0,target='selected', count=1, permissions={contents:'write',metadata:'read'};
+  let owner="QiuzhenCourse",repoId=1513775316,truncated=false,concurrent=false,current=sha,write=true,posted=0,target='selected', count=1, permissions={contents:'write',metadata:'read'};
   t.mock.method(globalThis,'fetch',async(url,options)=>{
     assert.equal(options.redirect,'manual');
     const {pathname,host}=new URL(url);
@@ -26,10 +26,11 @@ test('login, authorization, optimistic concurrency and explicit publication',asy
     assert.equal(host,'api.github.com');
     assert.equal(options.headers.Authorization,'Bearer mock-user-access');
     if(pathname==='/user')return Response.json({id:999,login:'teacher'});
-    if(pathname==='/user/installations')return Response.json({installations:[{id:1,account:{login:'QiuzhenPython'},repository_selection:target,permissions}]});
-    if(pathname==='/user/installations/1/repositories')return Response.json({total_count:count,repositories:[{full_name:'QiuzhenPython/middle101-26fall',id:1493541720,permissions:{push:write}}]});
-    if(pathname===gh+'/git/trees/main')return Response.json({tree:[{path,sha:current,type:'blob',mode:'100644'}]});
+    if(pathname==='/user/installations')return Response.json({installations:[{id:1,account:{login:owner},repository_selection:target,permissions}]});
+    if(pathname==='/user/installations/1/repositories')return Response.json({total_count:count,repositories:[{full_name:'QiuzhenCourse/middle101-26fall',id:repoId,permissions:{push:write}}]});
+    if(pathname===gh+'/git/trees/main')return Response.json({truncated,tree:current===null?[]:[{path,sha:current,type:'blob',mode:'100644'}]});
     if(pathname===gh+'/contents/'+path && options.method==='PUT'){
+      if(concurrent)return new Response(null,{status:409});
       const data=JSON.parse(options.body);
       assert.equal(data.branch,'main');assert.equal(data.sha,current);
       assert.equal(Buffer.from(data.content,'base64').toString(),content);
@@ -48,7 +49,7 @@ test('login, authorization, optimistic concurrency and explicit publication',asy
   assert.equal((await request('/callback?code=fake&state=bad',callbackHeaders)).status,400);
   const finish=await request('/callback?code=fake&state='+u.searchParams.get('state'),callbackHeaders);
   assert.equal(finish.status,303);
-  assert.ok(finish.headers.get('Location').startsWith('https://qiuzhenpython.github.io/middle101-26fall/teacher-login.html#'));
+  assert.ok(finish.headers.get('Location').startsWith('https://qiuzhencourse.github.io/middle101-26fall/teacher-login.html#'));
   assert.ok(!JSON.stringify([...finish.headers]).includes('mock-user-access'));
   assert.match(finish.headers.getSetCookie()[0],/HttpOnly; Secure; SameSite=Lax/);
   const courseNonce=crypto.randomUUID();
@@ -81,6 +82,12 @@ test('login, authorization, optimistic concurrency and explicit publication',asy
   permissions.issues='write';assert.equal((await post('commit',valid)).status,403);delete permissions.issues;
   count=2;assert.equal((await post('commit',valid)).status,403);count=1;
   write=false;assert.equal((await post('commit',valid)).status,403);write=true;
+  owner='archive';assert.equal((await post('me')).status,403);owner='QiuzhenCourse';
+  repoId=0;assert.equal((await post('me')).status,403);repoId=1513775316;
+  truncated=true;assert.equal((await post('commit',valid)).status,409);truncated=false;
+  current=null;assert.equal((await post('commit',valid)).status,409);
+  assert.equal((await post('check',{...valid,sha:null})).status,200);current=sha;
+  concurrent=true;assert.equal((await post('commit',valid)).status,409);concurrent=false;
   assert.equal(posted,0);
   assert.equal((await post('commit',valid)).status,200);
   assert.equal((await post('commit',valid)).status,409);

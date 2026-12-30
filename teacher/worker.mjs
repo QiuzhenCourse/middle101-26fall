@@ -7,8 +7,7 @@ import client from './panel.js.txt';
 import quizPage from './quiz.html';
 import quizClient from './quiz.js.txt';
 
-const LEGACY_COURSE = 'https://qiuzhenpython.github.io/middle101-26fall/';
-const REPO = 'QiuzhenPython/middle101-26fall';
+const REPO = 'QiuzhenCourse/middle101-26fall';
 const API = 'https://api.github.com';
 const LIFE = 8 * 60 * 60;
 const MAX = 5 * 1024 * 1024;
@@ -90,12 +89,12 @@ async function git(token,path,body) {
 }
 async function identity(token) {
   const [user,apps]=await Promise.all([git(token,'/user'),git(token,'/user/installations')]);
-  const installation=apps.installations.find(i=>i.account.login==='QiuzhenPython' &&
+  const installation=apps.installations.find(i=>i.account.login==='QiuzhenCourse' &&
     i.permissions.contents==='write' && i.permissions.metadata==='read' &&
     Object.keys(i.permissions).every(key=>['metadata','contents'].includes(key)) && i.repository_selection==='selected' && !i.suspended_at);
-  requireThat(installation,403,'此账号未获得课程应用的写入授权，请继续使用学生模式。');
+  requireThat(installation,403,'请重新登录并授权 QiuzhenCourse Middle101 Teacher，确认账号有主站仓库写入权限。浏览器草稿会保留。');
   const access=await git(token,'/user/installations/'+installation.id+'/repositories');
-  const repo=access.repositories.find(r=>r.id===1493541720 && r.full_name===REPO);
+  const repo=access.repositories.find(r=>r.id===1513775316 && r.full_name===REPO);
   requireThat(access.total_count===1 && repo && !repo.archived && repo.permissions?.push===true,
     403,'请确认应用仅安装于本课程，且此账号拥有写入权限。学生可直接使用本地保存。');
   return {id:user.id,login:user.login};
@@ -110,8 +109,14 @@ async function version(token,path,sha) {
   validatePath(path,sha);
   const tree=await git(token,'/repos/'+REPO+'/git/trees/main?recursive=1');
   const file=tree.tree.find(f=>f.path===path);
-  requireThat(!tree.truncated && (!file || (file.type==='blob' && file.mode==='100644')) &&
-    (file?.sha??null)===sha,409,'main 上的版本已改变或已有同名文件。本次未覆盖，请先备份并对照最新版本。');
+  requireThat(!tree.truncated,409,'无法核对完整目录，本次未提交。请稍后重试。');
+  requireThat(!file || (file.type==='blob' && file.mode==='100644'),409,'此路径不是普通文件，本次未覆盖。');
+  if (sha===null) {
+    requireThat(!file,409,'QiuzhenCourse 已有同名文件。请先下载草稿并核对原稿，本次未覆盖。');
+  } else {
+    requireThat(file,409,'QiuzhenCourse 中找不到原稿。请先下载草稿并确认文件名，本次未提交。');
+    requireThat(file.sha===sha,409,'QiuzhenCourse 上的原稿已更新。请先下载自己的草稿，再对照最新版合并修改。本次未覆盖。');
+  }
 }
 function validateBody(path,text) {
   requireThat(typeof text==='string' && enc.encode(text).length<=MAX,413,'文件不能超过 5 MiB。');
@@ -617,7 +622,7 @@ async function handle(req,env) {
   if(path==='/homework/26fall' || path==='/homework-ui.js' || path.startsWith('/api/homework/')){
     throw new Failure(410,'在线发布作业功能已停用。请返回课程网站查看已发布的作业。');
   }
-  const ready=Boolean(env.SESSION_KEY && env.CLIENT_ID && env.CLIENT_SECRET);
+  const ready=Boolean(env.SESSION_KEY && env.COURSE_CLIENT_ID && env.COURSE_CLIENT_SECRET);
   if(req.method==='GET' && [QUIZ+'/status',QUIZ+'/file'].includes(path))return publicQuiz(path,env);
   if(req.method==='GET' && path==='/health')return json({ready});
   if(req.method==='GET' && path===QUIZ+'/quiz.js')return reply(quizClient,'application/javascript');
@@ -646,11 +651,10 @@ async function handle(req,env) {
     requireThat(/^[0-9a-f-]{36}$/.test(nonce||''),400,'请从课程网站点击教师登录。');
     const state=random(), verifier=random();
     const auth=new URL('https://github.com/login/oauth/authorize');
-    auth.search=new URLSearchParams({client_id:env.CLIENT_ID,redirect_uri:origin+'/callback',state,
+    auth.search=new URLSearchParams({client_id:env.COURSE_CLIENT_ID,redirect_uri:origin+'/callback',state,
       code_challenge:url64(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(verifier)))),
       code_challenge_method:'S256'});
-    // Bind the return site to this login. Only the two course hosts are eligible.
-    const login = {state,verifier,nonce,course:query.get('site')==='course',
+    const login = {state,verifier,nonce,
       preview:query.get('preview')==='quiz-02',exp:now()+600};
     return redirect(auth.href,cookie('m101-login',await seal(key,'m101-login',login),600));
   }
@@ -659,7 +663,7 @@ async function handle(req,env) {
     requireThat(login.state===query.get('state') && query.get('code'),400,'登录取消或验证已过期，请从课程页重新登录。');
     const result=await githubRequest('https://github.com/login/oauth/access_token',{
       method:'POST',headers:{Accept:'application/json','Content-Type':'application/json','User-Agent':'Middle101-Teacher'},
-      body:JSON.stringify({client_id:env.CLIENT_ID,client_secret:env.CLIENT_SECRET,code:query.get('code'),
+      body:JSON.stringify({client_id:env.COURSE_CLIENT_ID,client_secret:env.COURSE_CLIENT_SECRET,code:query.get('code'),
         redirect_uri:origin+'/callback',code_verifier:login.verifier})
     },'验证教师登录');
     const grant=await result.json().catch(()=>null);
@@ -672,7 +676,7 @@ async function handle(req,env) {
     if(login.preview) return redirect(origin+QUIZ+'/preview',cookie('m101',session,duration),cookie('m101-login','',0));
     // Only a non-authorizing UI indicator reaches the static course origin.
     const fragment=new URLSearchParams({nonce:login.nonce,login:user.login,exp});
-    const site = login.course ? COURSE_ORIGIN+'/middle101-26fall/' : LEGACY_COURSE;
+    const site = COURSE_ORIGIN+'/middle101-26fall/';
     return redirect(site+'teacher-login.html#'+fragment,cookie('m101',session,duration),cookie('m101-login','',0));
   }
   if(req.method==='POST' && path.startsWith('/api/')) {

@@ -1,8 +1,6 @@
 'use strict';
-const site = new URLSearchParams(location.search).get('site') === 'course'
-  ? 'https://qiuzhencourse.github.io'
-  : 'https://qiuzhenpython.github.io';
-const repo='https://github.com/QiuzhenPython/middle101-26fall/';
+const site='https://qiuzhencourse.github.io';
+const repo='https://github.com/QiuzhenCourse/middle101-26fall/';
 const channel=location.hash.slice(1);
 const $=id=>document.getElementById(id);
 const tell=(type,detail={})=>window.opener?.postMessage({channel,type,...detail},site);

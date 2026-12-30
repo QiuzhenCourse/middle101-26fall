@@ -49,7 +49,7 @@
               <div class="pair">
                 <ol>
                   <li>在<a href="../#course">课程首页</a>点击授课教师姓名「谢海华」（鼠标悬停会显示「教师登录」），或在 JupyterLite 右上角点「教师登录」，允许浏览器打开弹窗。</li>
-                  <li>使用对课程仓库有写入权限的 GitHub 账号登录。首次使用时，确认授权 <strong>Middle101 Teacher</strong>。</li>
+                  <li>使用对课程仓库有写入权限的 GitHub 账号登录。首次使用或从旧站切换后，请重新登录并确认授权 <strong>QiuzhenCourse Middle101 Teacher</strong>。</li>
                   <li>回到课程页面，确认教师姓名区域显示浅色背景和下拉箭头。在 JupyterLite 或本指南右上角会显示「教师模式」和 GitHub 用户名，首页的「JupyterLite 运行说明」右侧会出现本指南入口。</li>
                 </ol>
                 <div>
@@ -90,7 +90,7 @@
 
             <section id="publish">
               <h2><span>04</span> 核对并提交到 GitHub</h2>
-              <p>在「保存到 GitHub」窗口确认仓库为 <strong>QiuzhenPython / middle101-26fall</strong>，分支为 <code>main</code>。截图可点击放大。</p>
+              <p>在「保存到 GitHub」窗口确认仓库为 <strong>QiuzhenCourse / middle101-26fall</strong>，分支为 <code>main</code>。截图可点击放大。</p>
               <div class="pair">
                 <ol>
                   <li>检查文件路径。第 02 讲应为 <code>source/lecture-02.ipynb</code>。</li>
@@ -114,7 +114,7 @@
                   <h3>先确认 GitHub 收到提交</h3>
                   <p>看到「已提交到 main。课程网站正在重新部署。」后，点「查看此次提交」，核对文件和提交说明。此时网站可能仍显示旧版。</p>
                   <h3>再确认网站发布成功</h3>
-                  <p>教师提交先写入 QiuzhenPython。主站 QiuzhenCourse 每 15 分钟安排一次同步，GitHub 可能延迟。打开<a href="https://github.com/QiuzhenCourse/middle101-26fall/actions/workflows/pages.yml" target="_blank" rel="noopener">GitHub Actions 发布记录</a>，查看提交后首次收到更新的 <strong>sync</strong> 任务，等 <strong>build</strong> 和 <strong>deploy</strong> 都显示绿色对勾后，再检查网页。</p>
+                  <p>确认后，讲义直接写入 QiuzhenCourse 的 main 分支，自动触发网站构建。打开<a href="https://github.com/QiuzhenCourse/middle101-26fall/actions/workflows/pages.yml" target="_blank" rel="noopener">GitHub Actions 发布记录</a>，找到刚才的提交，等 <strong>build</strong> 和 <strong>deploy</strong> 都显示绿色对勾。</p>
                 </div>
                 <a class="screenshot" href="images/teacher-saved.png" target="_blank" rel="noopener"><img src="images/teacher-saved.png" width="1220" height="658" alt="提交成功后的示例窗口，显示已提交到 main、网站正在重新部署和查看此次提交链接。"></a>
               </div>
@@ -130,12 +130,12 @@
                 <p>先看课程页面的登录状态：在课程首页看教师姓名是否显示浅色背景，在 JupyterLite 或本指南看右上角是否显示「教师模式」。若尚未登录，按<a href="#login">教师登录</a>的步骤完成授权。若已显示「教师模式」，允许课程网站打开弹窗，关闭讲义更新提示，点一下正在编辑的讲义，再按快捷键。点工具栏保存图标只会保存到本地。</p>
               </details>
               <details>
-                <summary>提示 main 上的版本已改变，怎么办？</summary>
+                <summary>提示原稿已更新或已有同名文件，怎么办？</summary>
                 <p>先保存并下载自己的草稿。对照 GitHub 原稿，等最新一次网站发布成功，再从课程首页重新打开这一讲，选择「打开最新版」。把自己的改动逐项复制过去，检查后重新提交。</p>
               </details>
               <details>
                 <summary>提交时网络中断，怎么确认是否成功？</summary>
-                <p>先看<a href="https://github.com/QiuzhenPython/middle101-26fall/commits/main/" target="_blank" rel="noopener">main 提交记录</a>，按时间、说明和文件名核对。已有对应提交时，直接<a href="#website">检查网站发布状态</a>。确认没有提交后，再检查网络和登录状态，重新打开提交窗口。</p>
+                <p>先看<a href="https://github.com/QiuzhenCourse/middle101-26fall/commits/main/" target="_blank" rel="noopener">main 提交记录</a>，按时间、说明和文件名核对。已有对应提交时，直接<a href="#website">检查网站发布状态</a>。确认没有提交后，再检查网络和登录状态，重新打开提交窗口。</p>
               </details>
               <details>
                 <summary>GitHub 已经有新内容，网站仍是旧版？</summary>
