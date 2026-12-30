@@ -1,8 +1,8 @@
 // No access token is exposed on the shared github.io origin. This local flag
 // controls the UI only. The publishing service authorizes each operation.
-const service = 'https://middle101-teacher.qiuzhenpython.workers.dev';
+const service = 'https://middle101-teacher.qiuzhencourse.workers.dev';
 const prefix = 'middle101-26fall/';
-const key = prefix + 'teacher';
+const key = prefix + 'teacher-course';
 export function teacher() {
   try {
     const state = JSON.parse(localStorage.getItem(key));

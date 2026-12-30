@@ -50,5 +50,5 @@ python3 -m http.server --directory _build/html 8000
 网站构建时由 scripts/install_github_save.py 为公开的讲义副本添加版本记录，并将保存脚本装入各个 JupyterLite 入口。原稿不写入构建信息。教师授权服务与 GitHub Pages 分开部署。
 
 - 服务代码在 teacher/ 下。执行 node --test teacher/worker.test.mjs 可离线测试。更新服务时进入 teacher/ 目录，使用已授权的 Wrangler 执行 wrangler deploy。
-- 私有 GitHub App 仅安装到 QiuzhenCourse/middle101-26fall，权限限定为 Contents 读写和 Metadata 只读。回调为 https://middle101-teacher.qiuzhenpython.workers.dev/callback 。Cloudflare 服务域名保持不变，登录回调仅返回课程主站。
+- 私有 GitHub App 仅安装到 QiuzhenCourse/middle101-26fall，权限限定为 Contents 读写和 Metadata 只读。回调为 https://middle101-teacher.qiuzhencourse.workers.dev/callback 。登录回调仅返回课程主站。
 - Worker 的 COURSE_CLIENT_ID、COURSE_CLIENT_SECRET、SESSION_KEY 使用加密配置。注册脚本仅供首次设置使用。请勿把密钥、用户令牌或注册回调链接存入仓库。站点只存储界面状态，发布服务独立校验登录会话、仓库权限、文件路径和版本。

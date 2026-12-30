@@ -1,6 +1,6 @@
 "use strict";
 
-const teacherOrigin = "https://middle101-teacher.qiuzhenpython.workers.dev";
+const teacherOrigin = "https://middle101-teacher.qiuzhencourse.workers.dev";
 const homework = document.getElementById("homework");
 const exams = document.getElementById("exams");
 const uploads = document.getElementById("uploads");

@@ -15,7 +15,7 @@ export default {
       return new Response(null, { status: 404, headers: cors });
     }
     try {
-      const result = await env.QUIZ.fetch("https://middle101-teacher.qiuzhenpython.workers.dev" + pathname,
+      const result = await env.QUIZ.fetch("https://middle101-teacher.qiuzhencourse.workers.dev" + pathname,
         { method: "GET", redirect: "manual" });
       if (result.status !== 200) {
         return new Response(null, { status: result.status === 404 ? 404 : 503, headers: cors });

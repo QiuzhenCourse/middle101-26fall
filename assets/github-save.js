@@ -1,5 +1,5 @@
 // "course" is supplied by the build. GitHub credentials never enter this page.
-import { teacher, openPublisher } from './teacher-ui.js?v=943426ffc2ff';
+import { teacher, openPublisher } from './teacher-ui.js?v=e4d58b40862a';
 const root = new URL('.', import.meta.url);
 const lines = value => Array.isArray(value) ? value.join('') : value;
 let saving = false;
