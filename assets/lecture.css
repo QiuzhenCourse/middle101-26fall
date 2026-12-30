@@ -17,3 +17,16 @@
     overscroll-behavior: contain;
   }
 }
+
+/* Keep code readable when two RISE columns share a small projector screen. */
+@media screen and (max-width: 1263px) {
+  .reveal .slides .rise-lite-column .jp-CodeCell .cm-editor,
+  .reveal .slides .rise-lite-column .jp-CodeCell pre {
+    font-size: clamp(16px, 1.5vw, 19px) !important;
+  }
+  .reveal .slides .rise-lite-column .jp-CodeCell .cm-line,
+  .reveal .slides .rise-lite-column .jp-CodeCell pre {
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere;
+  }
+}
