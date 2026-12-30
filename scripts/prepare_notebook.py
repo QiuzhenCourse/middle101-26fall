@@ -117,10 +117,12 @@ def prepare_lecture(slug, title, archive, interactive, base_path, web_root):
 
     reading_markdown(notebook, slug)
     run = f"{web_root}/lite/lab/index.html?path={filename}"
+    actions = [f"[在 JupyterLite 中运行]({run})", f"[幻灯片放映]({run}&presentation=1)"]
+    if (ROOT / "lectures" / f"{slug}.html").is_file():
+        actions.insert(0, f"[全文]({web_root}/lectures/{slug}.html)")
     notebook["cells"][:0] = [
         markdown_cell(f"{slug}-page-title", f"---\ntitle: {json.dumps(title, ensure_ascii=False)}\n---\n"),
-        markdown_cell(f"{slug}-actions",
-                      f"[在 JupyterLite 中运行]({run}) · [幻灯片放映]({run}&presentation=1)\n"),
+        markdown_cell(f"{slug}-actions", " · ".join(actions) + "\n"),
     ]
     write_notebook(archive / filename, notebook)
 
