@@ -14,60 +14,81 @@ async function post(action,extra) {
   if(!r.ok)throw Error(data.message||'操作失败，请重新打开窗口核对。');
   return data;
 }
+$('#edit').onclick=()=>location.assign('upload');
 $('#upload').onsubmit=async e=>{
   e.preventDefault();
   const f=$('#file').files[0];
-  if(!f || f.size>5242880 || !/\.ipynb$/i.test(f.name)) {
+  if(f ? f.size>5242880 || !/\.ipynb$/i.test(f.name) : !model.revision) {
     message.textContent='请选择不超过 5 MiB 的 .ipynb 文件。';return;
   }
   busy(true);message.textContent='';show('正在校验并私下暂存试卷…');
   try {
-    const content=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer());
-    await post('draft',{filename:f.name,content,inbox:$('#inbox').value.trim()});
+    const data={inbox:$('#inbox').value.trim(),reuse:!f};
+    if(f){
+      data.filename=f.name;
+      data.content=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer());
+    }
+    await post('draft',data);
     location.replace('preview');
   } catch(e){busy(false);show('');message.textContent=e.message}
 };
-$('#release').onclick=()=>$('dialog').showModal();
-$('#cancel').onclick=()=>$('dialog').close();
-const hex=bytes=>Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
-async function verify() {
-  busy(true);message.textContent='';
-  const until=Date.now()+120000;
-  const stem='https://qiuzhencourse.github.io/middle101-exams/26fall/'+model.id;
-  const get=async suffix=>{
-    const response=await fetch(stem+suffix+'?check='+crypto.randomUUID(),{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(9000)});
-    if(!response.ok) throw Error();
-    return response;
-  };
-  do {
-    show('已提交 GitHub，正在核验公开地址… 已用 '+Math.round((Date.now()-model.start)/1000)+' 秒');
-    try {
-      const bytes=await (await get('.ipynb')).arrayBuffer();
-      if(hex(await crypto.subtle.digest('SHA-256',bytes))===model.hash) {
-        if(model.id.startsWith('quiz-')){
-          const receipt=await (await get('.json')).json();
-          if(receipt.hash!==model.hash || receipt.uploadUrl!==$('#inbox').value) throw Error();
-        }
-        $('#stage').textContent='试题已公开，文件校验通过。';
-        show('请通知学生刷新页面。'+(model.phase==='new'?'本次发布用时 '+((Date.now()-model.start)/1000).toFixed(1)+' 秒。':''));
-        busy(false);return;
-      }
-    } catch {}
-    await new Promise(r=>setTimeout(r,2500));
-  }while(Date.now()<until);
-  show('尚未核实公开文件。请稍后点击「重新检查」，无需重复发布。');
-  busy(false);
+const demo=model.id.startsWith('demo-');
+let op;
+function confirmChange(action){
+  op=action;
+  const hide=action==='hide';
+  $('#question').textContent=(hide?'确认撤回':'确认对外开放')+'「'+$('h1').textContent.split(' · 试题管理')[0]+'」？';
+  $('#summary').textContent=hide?'将关闭当前公开试卷的下载、在线答题和交卷入口。保留教师暂存稿、公开历史、已下载文件和学生答卷。':
+    $('#filename').textContent+'\n'+(demo?'模拟考试不收取答卷。':$('#inbox').defaultValue)+'\n确认后将写入公开仓库。';
+  $('#confirm').textContent=hide?'确认撤回':'确认开放';
+  $('dialog').showModal();
 }
-$('#check').onclick=verify;
+$('#release').onclick=()=>confirmChange('release');
+$('#hide').onclick=()=>confirmChange('hide');
+$('#cancel').onclick=()=>$('dialog').close();
 $('#confirm').onclick=async ()=>{
-  $('dialog').close();
-  model.start=Date.now();busy(true);message.textContent='';show('正在提交试卷到独立考试仓库…');
+  $('dialog').close();busy(true);message.textContent='';
+  show(op==='hide'?'正在撤回公开试卷…':'正在提交试卷到独立考试仓库…');
   try{
-    await post('release',{});
-    $('#warning').hidden=true;$('#upload').hidden=true;$('#release').hidden=true;$('#check').hidden=false;
-    $('#stage').textContent='试卷已提交，等待网站部署。';model.phase='new';await verify();
+    await post(op,{});
+    location.replace('preview');
   }catch(e){
     show('');message.textContent=e.message+' 请刷新本窗口核对状态。';busy(false);
   }
 };
-if(model.phase==='sent')verify();
+const hex=bytes=>Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+async function verify() {
+  busy(true);message.textContent='';
+  const start=Date.now(),hidden=model.phase==='hidden';
+  const stem='https://qiuzhencourse.github.io/middle101-exams/26fall/'+model.id;
+  const get=suffix=>fetch(stem+suffix+'?check='+crypto.randomUUID(),{
+    cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(9000)
+  });
+  try {
+    do {
+      show('正在核对学生入口… 已用 '+Math.round((Date.now()-start)/1000)+' 秒');
+      try {
+        const [file,meta]=await Promise.all([get('.ipynb'),demo?null:get('.json')]);
+        if(hidden){
+          if(file.status!==404||(!demo&&meta.status!==404))throw Error();
+          $('#stage').textContent='试题已撤回，学生入口已关闭。';
+          show('教师暂存稿已保留，可修改后重新开放。');
+        }else{
+          if(!file.ok||hex(await crypto.subtle.digest('SHA-256',await file.arrayBuffer()))!==model.hash)throw Error();
+          if(!demo){
+            if(!meta.ok)throw Error();
+            const info=await meta.json();
+            if(info.hash!==model.hash||info.uploadUrl!==$('#inbox').defaultValue)throw Error();
+          }
+          $('#stage').textContent=demo?'模拟试题已公开，文件校验通过。':'试题已公开，文件与收件箱链接校验通过。';
+          show('请通知学生刷新页面。');
+        }
+        return;
+      }catch{}
+      await new Promise(r=>setTimeout(r,2500));
+    }while(Date.now()-start<120000);
+    show('尚未核实公开状态。请稍后点击「重新检查」，无需重复发布。');
+  } finally { busy(false); }
+}
+$('#check').onclick=verify;
+if(!$('#review').hidden && !$('#check').hidden)verify();

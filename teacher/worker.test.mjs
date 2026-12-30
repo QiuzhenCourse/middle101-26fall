@@ -221,6 +221,8 @@ test('login, authorization, optimistic concurrency and explicit publication',asy
   assert.equal((await post('exam/quiz-03/draft',draft,'')).status,401);
   assert.equal((await post('exam/quiz-03/draft',{...draft,csrf:'invalid'})).status,403);
   assert.equal((await post('exam/quiz-03/draft',{...draft,inbox:'https://example.com'})).status,400);
+  assert.equal((await post('exam/quiz-03/hide',draft,'')).status,401);
+  assert.equal((await post('exam/quiz-03/hide',{...draft,csrf:'invalid'})).status,403);
   const staged=await post('exam/quiz-03/draft',draft);
   assert.equal(staged.status,200);
   const draftRev=(await staged.json()).revision;
@@ -299,4 +301,105 @@ test('retired homework UI and submission routes do not reach the publication ser
     assert.equal(res.status,410);
     assert.match((await res.json()).message,/已停用/);
   }
+});
+
+// Exercise the teacher's private state against a local Git tree with immutable snapshots.
+test('exam: optional inbox, revision, withdrawal, reopening and interrupted requests',async t=>{
+  const kv=new Map();
+  kv.put=(k,v)=>kv.set(k,structuredClone(v));
+  const store=new QuizPublication({storage:{kv,transactionSync:fn=>fn()}},{});
+  const {privateKey}=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
+  store.examApp=JSON.stringify({id:1,key:Buffer.from(await crypto.subtle.exportKey('pkcs8',privateKey)).toString('base64')});
+  const folder='public/26fall/',paper=folder+'quiz-03.ipynb',meta=folder+'quiz-03.json';
+  const archived=folder+'quiz-02.ipynb';
+  let head='c0',writes=0,loseResponse=false,proposed;
+  const history=new Map([[head,{[archived]:'unchanged'}]]);
+  const live=()=>history.get(head);
+  t.mock.method(globalThis,'fetch',async(url,opts)=>{
+    const path=new URL(url).pathname.split('/git/')[1];
+    if(!path&&url.endsWith('/installation'))return Response.json({id:1,account:{login:'QiuzhenCourse'},repository_selection:'selected'});
+    if(!path&&url.endsWith('/access_tokens'))return Response.json({token:'fixture'});
+    const body=opts.body?JSON.parse(opts.body):{};
+    if(path==='ref/heads/main')return Response.json({object:{sha:head}});
+    if(path.startsWith('trees/')){
+      const id=path.split('/')[1],files=history.get(id);
+      return Response.json({sha:'tree-'+id,tree:Object.entries(files).map(([path,sha])=>({path,sha}))});
+    }
+    if(path==='trees'){
+      assert.equal(body.base_tree,'tree-'+head);
+      proposed={...live()};
+      for(const f of body.tree){
+        assert([paper,meta,folder+'demo-test.ipynb'].includes(f.path));
+        if(f.sha===null){assert(f.path in proposed);delete proposed[f.path]}
+        else proposed[f.path]=f.content;
+      }
+      return Response.json({sha:JSON.stringify(proposed)===JSON.stringify(live())?'tree-'+head:'new-tree'});
+    }
+    if(path==='commits'){
+      assert.deepEqual(body.parents,[head]);
+      const sha='c'+(writes+1);history.set(sha,proposed);
+      return Response.json({sha});
+    }
+    if(path==='refs/heads/main'){
+      assert.equal(body.force,false);writes++;head=body.sha;
+      if(loseResponse){loseResponse=false;throw Error('response lost after commit')}
+      return Response.json({});
+    }
+    throw Error('unexpected path');
+  });
+  const read=async()=> (await store.fetch(new Request('https://quiz.internal/draft'))).json();
+  const act=async(action,fields={},status=200,id='quiz-03')=>{
+    const data={previous:kv.get('draft')?.revision||'',...fields};
+    const result=await store.fetch(new Request('https://quiz.internal/draft',{method:'POST',body:JSON.stringify({id,action,data})}));
+    const r=await result.json();assert.equal(result.status,status,action+': '+r.message);return r;
+  };
+  const file={filename:'paper.ipynb',content:JSON.stringify({nbformat:4,nbformat_minor:5,metadata:{},cells:[{cell_type:'markdown',metadata:{},source:'version 1'}]})};
+  const inbox='https://send2me.cn/example/first';
+  await act('draft',{reuse:true},400);
+  const v1=await act('draft',file);
+  await act('release',{},400);
+  await act('hide',{},409);
+  await act('draft',{reuse:true,inbox:'https://example.org'},400);
+  assert.equal(writes,0);assert.equal((await read()).content,file.content);
+  const linked=await act('draft',{reuse:true,inbox});
+  assert.equal(v1.hash,linked.hash);
+  await act('release',{previous:v1.revision},409);
+  await act('release');
+  assert.equal(live()[paper],file.content);assert.equal(JSON.parse(live()[meta]).uploadUrl,inbox);
+  await act('hide',{previous:linked.revision},409);
+  await act('draft',{previous:linked.revision,reuse:true},409);
+  const v2=file.content.replace('version 1','version 2');
+  await act('draft',{...file,content:v2,inbox});
+  assert.equal(live()[paper],file.content);assert.equal((await read()).visible,true);
+  loseResponse=true;
+  await act('release',{},502);
+  assert.equal(live()[paper],v2);
+  await act('hide',{},409);await act('draft',file,409);
+  await act('release');assert.equal(writes,2);
+  await act('draft',{reuse:true,inbox:inbox+'-corrected'});
+  assert.equal(JSON.parse(live()[meta]).uploadUrl,inbox);
+  await act('release');
+  assert.equal(live()[paper],v2);assert.equal(JSON.parse(live()[meta]).uploadUrl,inbox+'-corrected');
+  await act('draft',{...file,inbox:''});
+  await act('release',{},400);assert.equal(live()[paper],v2);
+  loseResponse=true;await act('hide',{},502);
+  await act('hide');assert.equal(writes,4);
+  assert.deepEqual(live(),{[archived]:'unchanged'});
+  assert.equal((await read()).visible,false);assert.equal((await read()).content,file.content);
+  await act('release',{},400);
+  await act('draft',{reuse:true,inbox});
+  await act('release');await act('hide');await act('release');
+  assert.equal(writes,7);assert.equal(live()[paper],file.content);
+  const rec=kv.get('draft');delete rec.visible; // Legacy sent records only carried their commit.
+  assert.equal((await read()).visible,true);
+  history.set('external',{...live(),[paper]:'external revision'});head='external';
+  await act('hide',{},409);
+  assert.equal(live()[paper],'external revision');assert.equal(writes,7);
+  kv.clear();
+  await act('draft',file,200,'demo-test');
+  await act('release',{},200,'demo-test');
+  assert.equal(live()[folder+'demo-test.ipynb'],file.content);
+  assert(!(folder+'demo-test.json' in live()));
+  await act('hide',{},200,'demo-test');
+  assert.equal(live()[archived],'unchanged');
 });

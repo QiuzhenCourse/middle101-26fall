@@ -1,39 +1,50 @@
 <!doctype html>
-<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{name}} · 教师发布</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{name}} · 试题管理</title>
 <style>
-*{box-sizing:border-box}body{margin:0;color:#173b36;background:#f7f8f5;font:1rem/1.65 system-ui,sans-serif}
-main{max-width:46rem;margin:1.5rem auto;padding:0 1.1rem}nav,.buttons{display:flex;flex-wrap:wrap;gap:.8rem;align-items:center;justify-content:space-between}
-h1{font-size:1.55rem;margin:1rem 0 .3rem}p{margin:.45rem 0}a,summary{color:#08695e}form,details,section{background:white;border:1px solid #cedbd4;border-radius:12px;padding:1rem;margin:.85rem 0}
-input{display:block;width:100%;margin:.35rem 0 .75rem;font:inherit}input[type=url]{border:1px solid #96aca5;padding:.4rem;border-radius:.35rem}
-button{background:#0b584e;border:1px solid #0b584e;color:white;border-radius:.45rem;font:inherit;font-weight:600;padding:.5rem .9rem;cursor:pointer}
-button.alt{background:white;color:#0b584e}button:disabled{opacity:.55;cursor:default}label,summary{font-weight:650}summary{cursor:pointer}
-small{color:#48645c}pre,p{white-space:pre-wrap;overflow-wrap:anywhere}pre{font: .95rem/1.7 ui-monospace,monospace}
-#message{color:#a13622}#progress{font-weight:600}dialog{max-width:min(90vw,30rem);border:1px solid #cedbd4;border-radius:.7rem;color:inherit}dialog::backdrop{background:#052b2677}
-</style>
-<script src="/exam-ui.js" defer></script>
-<main id="manager" data-id="{{id}}" data-revision="{{revision}}" data-csrf="{{csrf}}" data-phase="{{phase}}" data-hash="{{hash}}" data-start="{{start}}">
+*{box-sizing:border-box}body{margin:0;color:#173b36;background:#f8f6ef;font:16px/1.55 system-ui,sans-serif}
+main{max-width:48rem;margin:auto;padding:1.2rem}nav,.row{display:flex;flex-wrap:wrap;gap:.7rem;align-items:center;justify-content:space-between}
+h1{font-size:1.55rem;margin:1rem 0 .4rem}h2{font-size:1.1rem;margin:0}p{margin:.4rem 0}a,summary{color:#08695e}
+form,section,dialog{background:#fffdf8;border:1px solid #cedbd4;border-radius:.65rem;padding:1rem;margin:.8rem 0}
+input,select,textarea{display:block;width:100%;margin:.25rem 0 .75rem;font:inherit;border:1px solid #9aafa8;border-radius:.35rem;padding:.4rem;color:inherit;background:white}
+textarea{resize:vertical}input[type=file]{font-size:.9rem}button{background:#104f45;border:1px solid #104f45;color:white;border-radius:.4rem;font:inherit;font-weight:600;padding:.45rem .85rem;cursor:pointer}
+button.alt{background:transparent;color:#104f45}button:disabled{opacity:.5;cursor:default}label,summary{font-weight:650}summary{cursor:pointer}
+small{color:#52675f}pre,p,a{white-space:pre-wrap;overflow-wrap:anywhere}pre{max-height:18rem;overflow:auto;background:white;padding:.6rem;font: .9rem/1.65 ui-monospace,monospace}
+#message{color:#a13622}#progress{font-weight:600}dialog{margin:auto;width:min(90vw,30rem);color:inherit}dialog::backdrop{background:#052b2677}
+#current,#hint{color:#48645c;font-size:.92rem}.fields{display:grid;grid-template-columns:9rem 1fr;gap:1rem}label{min-width:0}
+@media(max-width:480px){.fields{display:block}}[hidden]{display:none!important}
+</style><script src="/exam-ui.js" defer></script></head>
+<body><main id="manager" data-id="{{id}}" data-revision="{{revision}}" data-csrf="{{csrf}}" data-phase="{{phase}}" data-hash="{{hash}}">
 <nav><a href="https://qiuzhencourse.github.io/middle101-26fall/coursework/{{query}}">← 返回作业与考试</a><span>教师 {{login}}</span></nav>
 <h1>{{name}} · 试题管理</h1>
 <p id="stage">{{state}}</p>
-<p {{pending}}><strong>独立考试仓库尚未完成发布授权。</strong>可以暂存和预览，授权完成后请重新打开此窗口。</p>
+<p {{pending}}>考试仓库尚未完成授权。可以暂存和预览，授权完成后请刷新。</p>
 <p id="message" role="alert"></p>
 <p id="progress" role="status"></p>
-<form id="upload" {{locked}}>
-<label for="file">选择试卷</label> <small>仅限 .ipynb，最大 5 MiB</small>
-<input id="file" type="file" accept=".ipynb" required>
-<div {{demo}}><label for="inbox">本次考试的坚果云收件箱</label>
-<input id="inbox" type="url" placeholder="https://send2me.cn/…" value="{{inbox}}" {{required}}></div>
-<div class="buttons"><small>暂存后仅教师可见，可重新上传。</small><button type="submit" class="alt">{{save}}</button></div>
+<form id="upload" {{editor}}>
+<label for="file">选择试卷</label> <small>Python 笔记本（.ipynb），最大 5 MiB</small>
+<p id="current" {{noFile}}>当前文件为 {{filename}}。不选新文件将保留原文件。</p>
+<input id="file" type="file" accept=".ipynb" {{required}}>
+<div {{demo}}><label for="inbox">本次考试的坚果云收件箱（开放前必填）</label>
+<input id="inbox" type="url" placeholder="https://send2me.cn/…" value="{{inbox}}"></div>
+<p><small>{{tip}}</small></p>
+<div class="row"><a href="preview" {{noFile}}>返回预览</a><button type="submit">{{save}}</button></div>
 </form>
-<details {{empty}} {{open}}><summary>预览试卷 · {{filename}}</summary>
-<p>{{info}}</p><a href="preview?download=1">下载核对</a><pre>{{preview}}</pre></details>
-<section {{empty}}>
-<p id="warning" {{locked}}>确认试题不含答案或个人信息后再开放。公开后文件会留在 GitHub 历史中。</p>
-<div class="buttons"><button type="button" id="release" {{locked}} {{disabled}}>对外开放</button>
-<button class="alt" type="button" id="check" {{verifyHidden}}>重新检查</button>
-<a id="student" href="https://qiuzhencourse.github.io/middle101-26fall/coursework/{{query}}" target="_blank" rel="noopener">查看学生入口</a></div>
+<section id="review" {{review}}>
+<h2 id="filename">{{filename}}</h2>
+<p id="hint">{{info}}</p>
+<div class="row"><a {{noLink}} href="{{inbox}}" target="_blank" rel="noopener noreferrer">核对收件箱</a>
+<a href="preview?download=1">下载核对</a></div>
+<details open><summary>预览试卷</summary><pre>{{preview}}</pre></details>
+<p id="warning" {{releaseHidden}}>请确认试题不含答案或个人信息。公开后文件会留在 GitHub 历史中。</p>
+<div class="row">
+<button id="edit" class="alt" {{mayEdit}}>修改试题</button>
+<button id="hide" class="alt" {{hideHidden}} {{disabled}}>从列表撤回</button>
+<button id="release" {{releaseHidden}} {{disabled}}>对外开放</button>
+<button class="alt" id="check" {{verifyHidden}}>重新检查</button>
+</div>
+<p><a id="student" {{noStudent}} href="https://qiuzhencourse.github.io/middle101-26fall/coursework/{{query}}" target="_blank" rel="noopener">查看学生入口</a></p>
 </section>
-<dialog><strong>确认对外开放「{{name}}」？</strong><p>{{filename}}</p><p>确认后立即提交到公开仓库。请核对发布的是试卷。</p>
-<div class="buttons"><button type="button" id="cancel" class="alt">取消</button><button type="button" id="confirm">确认开放</button></div></dialog>
-</main></html>
+<dialog aria-labelledby="question"><h2 id="question"></h2><p id="summary"></p>
+<div class="row"><button type="button" id="cancel" class="alt">取消</button><button id="confirm">确认开放</button></div></dialog>
+</main></body></html>

@@ -182,6 +182,9 @@ export class QuizPublication {
     };
     const current=()=> {
       const r=kv.get('draft');
+      if(!r)return;
+      // Previously published records used only phase=sent and the Git commit.
+      r.visible ??= r.phase==='sent';
       if(r?.phase==='sending' && Date.now()-r.start>210000) r.phase='uncertain';
       return r;
     };
@@ -191,38 +194,57 @@ export class QuizPublication {
     }
     const {id,data,action}=await request.json();
     requireThat(examAction.test('/api/exam/'+id+'/'+action),400,'无效考试编号。');
+    const demo=id.startsWith('demo-');
+    const rec=current();
+    requireThat((rec?.revision||'')===data.previous,409,'试卷已更新，请刷新窗口核对新版本。');
+    requireThat(rec?.phase!=='sending',409,'正在处理，请稍后刷新。');
     if(action==='draft'){
-      const {content,filename,inbox}=data;
+      requireThat(rec?.phase!=='uncertain',409,'请先核对并重试上次操作。');
+      const reuse=data.reuse===true && rec;
+      const filename=reuse?rec.filename:data.filename;
+      const content=reuse?readContent(rec):data.content;
+      const inbox=data.inbox??'';
       requireThat(typeof filename==='string' && filename.length<=255 && /\.ipynb$/i.test(filename),400,'请选择试卷文件。');
-      requireThat(id.startsWith('demo-')?inbox==='':typeof inbox==='string' && inboxPattern.test(inbox),400,'请填写本次考试的坚果云收件箱链接。');
-      const hash=await validateQuiz(data);
-      const bytes=enc.encode(content), size=512*1024;
-      const rec={filename,inbox,phase:'draft',saved:Date.now(),revision:crypto.randomUUID(),hash,chunks:Math.ceil(bytes.length/size)};
+      requireThat(inbox===''||(!demo && typeof inbox==='string' && inboxPattern.test(inbox)),400,'请填写有效的坚果云收件箱链接。');
+      const hash=await validateQuiz({filename,content});
+      const bytes=enc.encode(content),size=512*1024;
+      const next={filename,inbox,phase:'draft',saved:Date.now(),revision:crypto.randomUUID(),hash,
+        chunks:Math.ceil(bytes.length/size),visible:!!rec?.visible,commit:rec?.commit||''};
       this.storage.transactionSync(()=>{
         const old=current();
-        requireThat((old?.revision||'')===data.previous && (!old||old.phase==='draft'),409,'试卷状态已改变，请刷新窗口。');
-        for(let i=0;i<rec.chunks;i++)kv.put('part'+i,bytes.slice(i*size,(i+1)*size));
-        for(let i=rec.chunks;i<(old?.chunks||0);i++)kv.delete('part'+i);
-        kv.put('draft',rec);
+        requireThat((old?.revision||'')===data.previous && old?.phase===rec?.phase,409,'试卷状态已改变，请刷新窗口。');
+        if(!reuse){
+          for(let i=0;i<next.chunks;i++)kv.put('part'+i,bytes.slice(i*size,(i+1)*size));
+          for(let i=next.chunks;i<(old?.chunks||0);i++)kv.delete('part'+i);
+        }
+        kv.put('draft',next);
       });
-      return json({revision:rec.revision,hash});
+      return json({revision:next.revision,hash});
     }
-    const rec=current();
-    requireThat(rec && rec.revision===data.previous,409,'试卷已更新，请刷新窗口，核对新版本。');
-    if(rec.phase==='sent')return json({commit:rec.commit});
-    requireThat(rec.phase!=='sending',409,'该版本已开始发布，请稍后刷新。');
-    const before=rec.phase;
-    rec.phase='sending';rec.start=Date.now();rec.attempt=crypto.randomUUID();
-    kv.put('draft',rec);
+    requireThat(rec,400,'请先暂存试卷。');
+    const hide=action==='hide';
+    if(!hide&&!demo)requireThat(inboxPattern.test(rec.inbox),400,'开放前请先补充本次考试的坚果云收件箱并暂存。');
+    const retry=rec.phase==='uncertain';
+    if(retry)requireThat((rec.pending||'release')===action,409,'请重试上次操作。');
+    else requireThat(hide?rec.visible:!rec.visible||rec.phase==='draft',409,'状态已改变，请刷新窗口。');
+    const attempt=crypto.randomUUID();
+    const sending={...rec,phase:'sending',start:Date.now(),attempt,pending:action};
+    kv.put('draft',sending);
     let submitting=false;
     try {
       const token=await examToken(this.examApp);
+      const content=hide?null:readContent(rec);
+      requireThat(current()?.attempt===attempt,409,'请重新核对试卷状态。');
       submitting=true;
-      const commit=await sendPaper(token,id,rec,readContent(rec));
-      if(current().attempt===rec.attempt)kv.put('draft',{...rec,phase:'sent',commit});
-      return json({commit});
+      const commit=await sendPaper(token,id,rec,content);
+      requireThat(current()?.attempt===attempt,409,'请重新核对试卷状态。');
+      // Withdrawing never overwrites a private revision, even one without an inbox.
+      const next={...rec,phase:hide?'hidden':'sent',visible:!hide,revision:crypto.randomUUID(),commit};
+      delete next.pending;delete next.attempt;delete next.start;
+      kv.put('draft',next);
+      return json({commit,revision:next.revision,visible:next.visible});
     }catch(err){
-      if(current().attempt===rec.attempt)kv.put('draft',{...rec,phase:submitting?'uncertain':before});
+      if(current()?.attempt===attempt)kv.put('draft',submitting?{...sending,phase:'uncertain'}:rec);
       throw err;
     }
   }
@@ -294,7 +316,7 @@ async function publicQuiz(path, env) {
 // Separate object per paper. Only authenticated teacher routes below can reach these methods.
 const examRepo = 'QiuzhenCourse/middle101-exams';
 const examPath = /^\/exams\/26fall\/(quiz-03|demo-[a-z0-9-]{1,32})\/(upload|preview)$/;
-const examAction = /^\/api\/exam\/(quiz-03|demo-[a-z0-9-]{1,32})\/(draft|release)$/;
+const examAction = /^\/api\/exam\/(quiz-03|demo-[a-z0-9-]{1,32})\/(draft|release|hide)$/;
 const inboxPattern = /^https:\/\/send2me\.cn\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\/?$/;
 function draftObject(env,id){
   const ns=env.QUIZ_PUBLICATION;
@@ -308,22 +330,34 @@ async function examPage(req,env,key,id,operation,download){
   const response=await draftObject(env,id).fetch('https://quiz.internal/draft');
   requireThat(response.ok,503,'未能读取暂存稿。');
   const draft=await response.json();
-  const {filename='',revision='',hash='',inbox='',content='',phase='empty',start=0}=draft;
+  const {filename='',revision='',hash='',inbox='',content='',phase='empty'}=draft;
   if(download){
     requireThat(content,404,'尚未暂存。');
     const r=quizFile(content);
     r.headers.set('Content-Disposition','attachment; filename="'+id+'.ipynb"');
     return r;
   }
-  const demo=id.startsWith('demo-'), locked=['sent','sending'].includes(phase);
+  const demo=id.startsWith('demo-'),retry=phase==='uncertain',sending=phase==='sending';
+  const visible=!!draft.visible;
+  const canRelease=!!content && (demo||!!inbox) && !sending && phase!=='sent' && (!retry||draft.pending!=='hide');
+  const canHide=visible && !sending && (!retry||draft.pending==='hide');
+  const edit=(!content||operation==='upload')&&!retry&&!sending;
   const preview=content?JSON.parse(content).cells.map(c=>[].concat(c.source).join('')).join('\n\n'):'';
+  const hidden=flag=>flag?'hidden':'';
   const values={
-    id,login:user.login,csrf:session.csrf,name:title(id),phase,hash,start,revision,filename,preview,inbox,
-    pending:env.EXAM_APP?'hidden':'', disabled:env.EXAM_APP?'':'disabled',
-    query:demo?'?exam='+id:'#'+id, demo:demo?'hidden':'',required:demo?'':'required',empty:content?'':'hidden',
-    open:operation==='preview'?'open':'', locked:locked?'hidden':'',verifyHidden:locked?'':'hidden',
-    state:({empty:'尚未上传试卷。',draft:'已暂存，学生不可见。',sending:'正在提交，请稍后刷新本窗口。',sent:'已提交，请核对公开地址。',uncertain:'提交结果未确认。请点击对外开放重试同一版本，或核对公开地址。'})[phase],
-    save:content?'重新暂存':'上传并暂存', info:content?'版本 '+hash.slice(0,12)+' · '+new Date(draft.saved).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})+' 北京时间\n'+(demo?'模拟考试不收取答卷。':inbox):''
+    id,login:user.login,csrf:session.csrf,name:title(id),phase,hash,revision,filename,preview,inbox,
+    pending:hidden(env.EXAM_APP),disabled:env.EXAM_APP?'':'disabled',
+    query:demo?'?exam='+id:'#'+id,demo:hidden(demo),required:content?'':'required',
+    editor:hidden(!edit),review:hidden(edit||!content),noFile:hidden(!content),
+    mayEdit:hidden(retry||sending),releaseHidden:hidden(!canRelease),hideHidden:hidden(!canHide),
+    verifyHidden:hidden(!['sent','hidden'].includes(phase)),noLink:hidden(!inbox),noStudent:hidden(!visible),
+    state:({empty:'尚未上传试卷。',draft:visible?'新稿已暂存，学生仍看到上次开放的版本。':'已暂存，学生不可见。',
+      sending:'正在提交，请稍后刷新本窗口。',sent:'试卷已提交开放，请核对学生入口。',
+      hidden:'已提交撤回，教师仍可修改并重新开放。',uncertain:'上次操作结果未确认，请重试同一操作。'})[phase],
+    save:content?'重新暂存':'上传并暂存',
+    tip:visible?'暂存不会改变学生看到的版本。':'暂存内容仅教师可见。',
+    info:content?'版本 '+hash.slice(0,12)+' · '+new Date(draft.saved).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})+' 北京时间\n'+
+      (demo?'模拟考试不收取答卷。':inbox||'请点击「修改试题」，补充收件箱并重新暂存后再开放。'):''
   };
   const result=reply(examTemplate.replace(/\{\{(\w+)\}\}/g,(_,k)=>String(values[k]).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')),'text/html');
   result.headers.set('Content-Security-Policy',headers['Content-Security-Policy'].replace("connect-src 'self'","connect-src 'self' https://qiuzhencourse.github.io"));
@@ -454,14 +488,40 @@ async function sendPaper(token,id,record,content,homework=null){
     if(homework.visible)files.push({path:stem+'-'+record.hash+'.ipynb',content});
     files.push({path:stem+'.json',content:JSON.stringify(homework)});
   }else{
-    files.push({path:stem+'.ipynb',content});
-    if(record.inbox)files.push({path:stem+'.json',content:JSON.stringify({hash:record.hash,uploadUrl:record.inbox})});
+    // Only replace files belonging to the last publication, never an unrelated paper.
+    // A single tree change switches or removes both student entry points together.
+    const paths=[stem+'.ipynb'];
+    if(!id.startsWith('demo-'))paths.push(stem+'.json');
+    const versions=tree=>paths.map(path=>tree.tree.find(f=>f.path===path)?.sha);
+    const live=versions(snapshot);
+    if(content===null && !live.some(Boolean))return head;
+    if(content===null){
+      for(const path of paths)files.push({path,sha:null});
+    }else{
+      files.push({path:paths[0],content});
+      if(paths[1])files.push({path:paths[1],content:JSON.stringify({hash:record.hash,uploadUrl:record.inbox})});
+    }
+    if(record.visible){
+      requireThat(record.commit,409,'缺少已发布试卷的版本，请核对仓库。');
+      const previous=await call('trees/'+record.commit+'?recursive=1');
+      const expected=versions(previous);
+      if(previous.truncated||!expected.every((sha,i)=>sha&&sha===live[i])){
+        // A lost response may mean that the exact requested release is already live.
+        if(content!==null && record.phase==='uncertain'){
+          const check=await call('trees','POST',{base_tree:snapshot.sha,tree:files.map(f=>({...f,type:'blob',mode:'100644'}))});
+          if(check.sha===snapshot.sha)return head;
+        }
+        throw new Failure(409,'公开试卷或链接已在其他地方变更，请先核对仓库。');
+      }
+    }else if(live.some(Boolean)){
+      requireThat(record.phase==='uncertain',409,'已有其他公开试卷，请核对仓库。');
+    }
   }
   const entries=files.map(file=>({...file,type:'blob',mode:'100644'}));
   const tree=await call('trees','POST',{base_tree:snapshot.sha,tree:entries});
   if(snapshot.sha===tree.sha)return head;
-  if(!homework)requireThat(!snapshot.tree.some(f=>files.some(x=>x.path===f.path)),409,'公开目录中已有其他版本，已停止覆盖。');
-  const commit=await call('commits','POST',{tree:tree.sha,parents:[head],message:'Publish 26fall '+id+' · '+record.hash.slice(0,12)});
+  if(!homework&&!record.visible)requireThat(!snapshot.tree.some(f=>files.some(x=>x.path===f.path)),409,'公开目录中已有其他版本，已停止覆盖。');
+  const commit=await call('commits','POST',{tree:tree.sha,parents:[head],message:(content===null?'Withdraw':'Publish')+' 26fall '+id+' · '+record.hash.slice(0,12)});
   await call('refs/heads/main','PATCH',{sha:commit.sha,force:false});
   return commit.sha;
 }
