@@ -172,3 +172,15 @@
 }
 .previous-exams[open] > summary::before { transform: translateY(-.1rem) rotate(45deg); }
 .previous-exams > .coursework-item { margin-top: .6rem; }
+
+/* Keep the upload instructions on a single line without scrolling on phones. */
+.coursework-heading .upload-intro {
+  max-width: none;
+  font-size: clamp(.9rem, 1.87vw, 1rem);
+}
+.upload-intro span + span { display:none; }
+@media (max-width: 48rem) {
+  .upload-intro span:first-child { display:none; }
+  .upload-intro span + span { display:inline; }
+  .coursework-heading .upload-intro { font-size:clamp(.8125rem, 4.05vw, 1rem); }
+}

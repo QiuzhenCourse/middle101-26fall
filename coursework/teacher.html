@@ -4,70 +4,182 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f8f6ef">
-  <title>教师操作说明 · 作业与考试</title>
+  <title>教师操作说明 · 101 怀柔示范班</title>
   <link rel="stylesheet" href="../style.css?v=b9d5031dda9f">
-  <link rel="stylesheet" href="coursework.css?v=98a9700aa9ac">
+  <link rel="stylesheet" href="guide.css?v=785fc3cc9493">
 </head>
 <body>
-  <a class="skip-link" href="#main">跳到教师操作说明</a>
+  <a class="skip-link" href="#main">跳到操作步骤</a>
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand" href="./">← 返回作业与考试</a>
       <span class="term">101 怀柔示范班</span>
     </div>
   </header>
-  <main class="container coursework" id="main">
-    <header class="coursework-heading">
+  <main class="container manual" id="main">
+    <header>
       <h1>教师操作说明</h1>
+      <p class="lead">先建收件箱，再选择作业或考试流程。暂存后只有教师可见，确认开放并校验通过后再通知学生。</p>
       <div class="lesson-actions">
-        <a class="button button-primary" href="https://workspace.jianguoyun.com/inbox">打开坚果云收件箱</a>
-        <a class="button button-secondary" href="./">检查课程发布页</a>
+        <a class="button button-primary" href="../">课程首页</a>
+        <a class="button button-secondary" href="./">作业与考试</a>
+        <a class="button button-secondary" href="upload.html">核对上传页</a>
       </div>
     </header>
-
-    <section class="guide-section" aria-labelledby="publish">
-      <h2 id="publish">1. 创建收件箱</h2>
-      <ol>
-        <li>登录坚果云，进入「收件箱」创建收集任务。建议每次作业或考试独立建立一个任务，例如「101 怀柔 · 第 01 次作业」。</li>
-        <li>选定教师可访问的收件目录，填写提交要求，并设置截止时间。如果使用表单模式，请添加「文件上传题」并设为必填。按需要添加班级或学号字段。</li>
-        <li>复制面向提交者的「收集链接」，用未登录的浏览器打开，核对任务名称并确认可以选择 Notebook 文件。</li>
-      </ol>
-      <p>收件链接允许持链者上传文件，身份以收件箱收集的信息及课堂要求核对。对需要限定参加者的考试，可在班级渠道单独分发收件链接。</p>
-      <p><a href="https://workspace.jianguoyun.com/inbox?v=1">坚果云收件箱功能说明</a></p>
-    </section>
-    <section class="guide-section" aria-labelledby="files">
-      <h2 id="files">2. 发布作业或考试</h2>
-      <h3>课后作业</h3>
-      <p>第 12 讲「模块与包」已预留作业卡片。登录教师账号后，在卡片中选择「上传作业」暂存 Notebook。点击「预览与开放」核对题目和本讲的坚果云收件箱。未填写收件链接时可以暂存和预览，不能开放。确认开放后文件会进入公开仓库历史。</p>
-      <p>其他作业沿用第 09 讲的静态发布方式。请将讲次、作业标题、说明、面向学生的 <code>.ipynb</code> 文件和坚果云收集链接交给课程网站维护者。发布后，请在「课后作业以及考试」页核对下载文件、JupyterLite 打开效果和收件箱。</p>
-      <h3>第三次测试 · 先暂存，再开放</h3>
-      <ol>
-        <li>从课程首页登录教师账号，回到作业与考试。点击「上传试题」，选择试卷，填入本次考试的坚果云收件箱链接并暂存。暂存时只有教师可见。</li>
-        <li>点击「预览与开放」，核对试卷、收件箱和版本。考前可以重新上传。正式开始时点击「对外开放」并确认。提交后试卷将进入公开仓库历史，无法收回已公开的副本。</li>
-        <li>等待页面确认公开文件校验通过，再通知学生刷新一次。网络中断时重新打开「预览与开放」核对进度。</li>
-        <li><a href="./?exam=demo-practice">模拟发卷练习</a>使用独立文件，不发送学生答卷。请勿上传正式试卷或答案。</li>
-      </ol>
-      <h3>之前的测试</h3>
-      <p>展开「查看之前的测试」可下载第二次测试或用 JupyterLite 打开。试卷已归档到独立考试网站，原交卷链接保留。第三次测试的暂存和开放操作不会改动归档试卷。</p>
-      <h3>原有课程目录（维护者使用）</h3>
-      <p>把已批准公开的题目和收件链接登记到课程仓库的 <code>coursework/catalog.json</code>。学生在发布页下载题目，在上传页打开相应收件箱。</p>
-      <ul>
-        <li>发布课程 Notebook 时，把文件放在 <code>source/coursework/</code>，在目录中填写 <code>notebook</code> 文件名。构建时会生成下载和在线打开两个入口。</li>
-        <li>已经有可公开的题目链接时，可填写 <code>downloadUrl</code>。每项填写自己的 <code>uploadUrl</code>，或者在顶层配置统一的文件收集链接。</li>
-        <li>每次打开或刷新上传页，页面都会重新核对坚果云公开的截止时间。核对期间或查询失败时，学生仍可直接打开收件箱。只有确认已截止后，按钮才会自动变灰。延期后请学生刷新上传页，实际能否提交以坚果云为准。</li>
-        <li>如需手动关闭目录中的收件箱，可在对应条目添加 <code>"expired": true</code>。去掉该项可恢复自动判断。</li>
-        <li>考试题目请在允许公开的时间发布。需要限定访问的材料可通过班级渠道发放，公开页面只放面向学生的说明。</li>
-      </ul>
-    </section>
-    <section class="guide-section" aria-labelledby="review">
-      <h2 id="review">3. 查看和归档学生提交</h2>
-      <ol>
-        <li>用创建任务的账号登录坚果云，进入收件箱并打开对应的收集任务。</li>
-        <li>在提交记录或目标文件夹中按学号核对来件。若目标文件夹已同步，也可以直接在电脑上查看对应目录。</li>
-        <li>有多次提交时，按本次作业规则核对时间及应批阅的版本。到截止时间后，保留原始提交和收件记录。</li>
-      </ol>
-      <p>收到的 Notebook 和学生名单保存在教师的收件空间。公开课程仓库只存已批准发布的题目、说明和收件入口。</p>
-    </section>
+    <div class="reading">
+      <nav class="chapters" aria-label="操作步骤">
+        <b>操作步骤</b>
+        <a href="#login"><span>01</span>登录教师账号</a>
+        <a href="#publish"><span>02</span>创建收件箱</a>
+        <a href="#files"><span>03</span>发布课后作业</a>
+        <a href="#exam"><span>04</span>发布考试试题</a>
+        <a href="#verify"><span>05</span>核对学生入口</a>
+        <a href="#review"><span>06</span>核对收件记录</a>
+        <small>点击截图可查看大图。<br>图中任务、时间和姓名为示例。</small>
+      </nav>
+      <div class="steps">
+      <section aria-labelledby="login">
+        <h2 id="login"><span>01</span>从课程首页进入教师模式</h2>
+        <p>在<a href="../">课程首页</a>点击「授课教师」旁的<strong>谢海华</strong>，用已获授权的 GitHub 账号登录。回到同一浏览器中的「课后作业以及考试」。如果之前已打开该页，请刷新一次。</p>
+        <figure>
+          <a href="images/login.png" target="_blank" rel="noopener" title="新窗口查看原图">
+            <img src="images/login.png" alt="点击教师姓名登录，再从下方的「课后作业以及考试」进入发布页。" width="1401" height="386" loading="eager">
+          </a>
+          <figcaption><span>图 1</span>点击教师姓名登录，再从下方的「课后作业以及考试」进入发布页。</figcaption>
+        </figure>
+        <p>在本次任务卡片右侧找到「教师操作」。学生只能看到左侧的下载、在线打开和上传入口。使用公用电脑时，结束后点教师姓名并退出。</p>
+      </section>
+      <section aria-labelledby="publish">
+        <h2 id="publish"><span>02</span>为本次任务单独建一个坚果云收件箱</h2>
+        <p>进入<a href="https://workspace.jianguoyun.com/inbox" target="_blank" rel="noopener">坚果云收件箱</a>，点击「立即创建」，按提示登录。每次作业或测试单独建一个任务，便于分别设置截止时间和核对来件。</p>
+        <figure>
+          <a href="images/inbox-create.png" target="_blank" rel="noopener" title="新窗口查看原图">
+            <img src="images/inbox-create.png" alt="坚果云收件箱首页的「立即创建」及下方的收集模板。" width="1260" height="900" loading="eager">
+          </a>
+          <figcaption><span>图 2</span>坚果云收件箱首页的「立即创建」及下方的收集模板。</figcaption>
+        </figure>
+        <ol><li>标题写明班级、讲次或测试编号。指定收件文件夹，填写要求并设置截止时间。</li><li>若使用表单，添加姓名和必填的文件上传题，确认允许上传 <code>.ipynb</code>。按需收集班级、学号。</li><li>复制给学生使用的 <strong>收集链接</strong>（<code>https://send2me.cn/…</code>）。在未登录的窗口打开它，核对标题、截止时间和文件选择框。</li></ol>
+        <figure>
+          <a href="images/inbox-name.png" target="_blank" rel="noopener" title="新窗口查看原图">
+            <img src="images/inbox-name.png" alt="核对收件箱标题、收集者和截止时间，在「名字」一栏填写自己的姓名。" width="1275" height="413" loading="lazy">
+          </a>
+          <figcaption><span>图 3</span>核对收件箱标题、收集者和截止时间，在「名字」一栏填写自己的姓名。</figcaption>
+        </figure>
+        <figure>
+          <a href="images/inbox-file.png" target="_blank" rel="noopener" title="新窗口查看原图">
+            <img src="images/inbox-file.png" alt="点虚线框内的「点击或拖拽上传文件」，也可以把文件拖到框内。" width="1275" height="254" loading="lazy">
+          </a>
+          <figcaption><span>图 4</span>点虚线框内的「点击或拖拽上传文件」，也可以把文件拖到框内。</figcaption>
+        </figure>
+        <aside class="note">下面用演示账号和示例链接展示两种发布流程。实际操作请填入刚复制的收集链接。发布前检查所有代码格和输出，移除答案、个人资料和私密信息。</aside>
+      </section>
+      <section aria-labelledby="files">
+        <h2 id="files"><span>03</span>课后作业可以先暂存，开放前补齐收件链接</h2>
+        <figure>
+          <a href="images/homework-buttons.png" target="_blank" rel="noopener" title="新窗口查看原图">
+            <img src="images/homework-buttons.png" alt="在第 12 讲卡片点「上传作业」。已暂存的作业可从「预览与开放」进入。" width="1401" height="222" loading="lazy">
+          </a>
+          <figcaption><span>图 5</span>在第 12 讲卡片点「上传作业」。已暂存的作业可从「预览与开放」进入。</figcaption>
+        </figure>
+        <p>选择作业文件（<code>.ipynb</code>，最大 5 MiB），可选填作业说明。已有收件链接时直接粘贴，然后点「上传并暂存」。</p>
+        <figure style="width:730px">
+          <a href="images/homework-upload.png" target="_blank" rel="noopener" title="新窗口查看原图">
+            <img src="images/homework-upload.png" alt="若先暂存了文件，点「修改作业」补填收件箱即可。保留原文件时无需重选。" width="1095" height="824" loading="lazy">
+          </a>
+          <figcaption><span>图 6</span>若先暂存了文件，点「修改作业」补填收件箱即可。保留原文件时无需重选。</figcaption>
+        </figure>
+        <p>在「预览与开放」中检查说明、文件名和题目，点「核对收件箱」确认任务。未填链接时，补填并再次暂存后才能开放。</p>
+        <figure style="width:692px">
+          <a href="images/homework-review.png" target="_blank" rel="noopener" title="新窗口查看原图">
+            <img src="images/homework-review.png" alt="预览题目并核对链接。有误时点「修改作业」，确认无误再点「对外开放」。" width="1038" height="564" loading="lazy">
+          </a>
+          <figcaption><span>图 7</span>预览题目并核对链接。有误时点「修改作业」，确认无误再点「对外开放」。</figcaption>
+        </figure>
+        <p>到发题时间，点「对外开放」，再核对弹窗里的文件名和收件链接。点「取消」可回到预览，点「确认开放」会将文件提交到公开仓库。</p>
+        <figure style="width:480px">
+          <a href="images/homework-confirm.png" target="_blank" rel="noopener" title="新窗口查看原图">
+            <img src="images/homework-confirm.png" alt="确认这是学生使用的题目和本讲的收件链接。" width="720" height="324" loading="lazy">
+          </a>
+          <figcaption><span>图 8</span>确认这是学生使用的题目和本讲的收件链接。</figcaption>
+        </figure>
+        <figure style="width:730px">
+          <a href="images/homework-success.png" target="_blank" rel="noopener" title="新窗口查看原图">
+            <img src="images/homework-success.png" alt="出现「作业已公开，文件与收件箱链接校验通过」后，点「查看学生入口」复查。" width="1095" height="872" loading="lazy">
+          </a>
+          <figcaption><span>图 9</span>出现「作业已公开，文件与收件箱链接校验通过」后，点「查看学生入口」复查。</figcaption>
+        </figure>
+        <p><strong>发布后需要订正时</strong>，点「修改作业」并重新暂存。学生仍能看到上一版，直到新版本开放。若换了题目文件，请提醒学生先备份旧版答案。「从列表撤回」只移除公开列表中的入口，已公开的历史、已下载的文件和学生答卷都会保留。</p>
+      </section>
+      <section aria-labelledby="exam">
+        <h2 id="exam"><span>04</span>正式测试在暂存时就要填写收件链接</h2>
+        <figure>
+          <a href="images/exam-buttons.png" target="_blank" rel="noopener" title="新窗口查看原图">
+            <img src="images/exam-buttons.png" alt="在第三次测试卡片点「上传试题」，或点「预览与开放」查看暂存稿。" width="1401" height="224" loading="lazy">
+          </a>
+          <figcaption><span>图 10</span>在第三次测试卡片点「上传试题」，或点「预览与开放」查看暂存稿。</figcaption>
+        </figure>
+        <p>选择本次试卷（<code>.ipynb</code>，最大 5 MiB），粘贴本次考试的收集链接，点「上传并暂存」。</p>
+        <figure style="width:730px">
+          <a href="images/exam-upload.png" target="_blank" rel="noopener" title="新窗口查看原图">
+            <img src="images/exam-upload.png" alt="暂存试卷前，检查试卷文件名和考试收件箱是否对应。" width="1095" height="549" loading="lazy">
+          </a>
+          <figcaption><span>图 11</span>暂存试卷前，检查试卷文件名和考试收件箱是否对应。</figcaption>
+        </figure>
+        <p>在「预览与开放」中核对版本、时间和链接。点「下载核对」检查完整试卷。若需更换，开放前选择正确文件并点「重新暂存」，再检查一遍。</p>
+        <figure style="width:730px">
+          <a href="images/exam-review.png" target="_blank" rel="noopener" title="新窗口查看原图">
+            <img src="images/exam-review.png" alt="暂存后可预览试卷、下载核对或重新暂存。" width="1095" height="1124" loading="lazy">
+          </a>
+          <figcaption><span>图 12</span>暂存后可预览试卷、下载核对或重新暂存。</figcaption>
+        </figure>
+        <aside class="note"><strong>正式试卷开放后，教师页面不能再替换试卷或撤回。</strong> 请在开考时才点「对外开放」。作业和试卷一经公开，都会保留在公开仓库历史中。</aside>
+        <figure style="width:402px">
+          <a href="images/exam-confirm.png" target="_blank" rel="noopener" title="新窗口查看原图">
+            <img src="images/exam-confirm.png" alt="最后核对测试编号和文件名。点「确认开放」立即开始发布。" width="603" height="270" loading="lazy">
+          </a>
+          <figcaption><span>图 13</span>最后核对测试编号和文件名。点「确认开放」立即开始发布。</figcaption>
+        </figure>
+        <figure style="width:730px">
+          <a href="images/exam-success.png" target="_blank" rel="noopener" title="新窗口查看原图">
+            <img src="images/exam-success.png" alt="看到「试题已公开，文件校验通过」后，再检查学生入口。" width="1095" height="740" loading="lazy">
+          </a>
+          <figcaption><span>图 14</span>看到「试题已公开，文件校验通过」后，再检查学生入口。</figcaption>
+        </figure>
+        <p>如需提前熟悉操作，可用<a href="./?exam=demo-practice">模拟发卷练习</a>。模拟任务不收答卷，只使用可公开的演示文件。</p>
+      </section>
+      <section aria-labelledby="verify">
+        <h2 id="verify"><span>05</span>从学生视角检查下载、答题和提交</h2>
+        <p>如果发布期间断网，先重新进入「预览与开放」查看状态。若仍待校验，点「重新检查」，避免重复发布。</p>
+        <ol><li>在未登录的窗口刷新作业与考试页。下载本次题目，确认版本，再用 JupyterLite 打开，核对题目能否正常显示。</li><li>点本次任务的「前往上传页」，确认页面定位到同一讲或同一次测试。点「打开坚果云收件箱」，核对任务标题和截止时间。</li><li>入口都正确后，通知学生刷新一次作业与考试页。提醒学生保存、下载答案，并在坚果云中完成最后的「提交」。</li></ol>
+        <figure>
+          <a href="images/submit-hw-12.png" target="_blank" rel="noopener" title="新窗口查看原图">
+            <img src="images/submit-hw-12.png" alt="交作业时，核对讲次和课题，再点「打开坚果云收件箱」。" width="1401" height="272" loading="lazy">
+          </a>
+          <figcaption><span>图 15</span>交作业时，核对讲次和课题，再点「打开坚果云收件箱」。</figcaption>
+        </figure>
+        <figure>
+          <a href="images/submit-quiz-03.png" target="_blank" rel="noopener" title="新窗口查看原图">
+            <img src="images/submit-quiz-03.png" alt="交试卷时，选择本次测试，核对按钮下方的截止时间。" width="1401" height="270" loading="lazy">
+          </a>
+          <figcaption><span>图 16</span>交试卷时，选择本次测试，核对按钮下方的截止时间。</figcaption>
+        </figure>
+        <p>上传页会核对收件箱的截止时间。核对期间或暂时查不到时间时，学生仍可打开收件箱，以坚果云实际状态为准。确认到期后按钮自动变灰。若已在坚果云延期，请学生刷新上传页。</p>
+        <figure>
+          <a href="images/deadline.png" target="_blank" rel="noopener" title="新窗口查看原图">
+            <img src="images/deadline.png" alt="显示「已截止」时，收件箱按钮会变灰。" width="1401" height="272" loading="lazy">
+          </a>
+          <figcaption><span>图 17</span>显示「已截止」时，收件箱按钮会变灰。</figcaption>
+        </figure>
+      </section>
+      <section aria-labelledby="review">
+        <h2 id="review"><span>06</span>查看来件并归档</h2>
+        <p>使用创建任务的账号登录坚果云，打开本次收件任务，在提交记录或收件文件夹按姓名、学号和提交时间核对。若有多个版本，按本次要求选择批阅版本，保留原始文件和提交记录。</p>
+        <p>课程网站展示题目和收件入口。请将学生名单和答卷保留在教师收件空间。复查历次题目时，可在当前任务下方展开「查看之前的作业」或「查看之前的测试」。</p>
+        <details><summary>维护者补充 · 静态题目和历史入口</summary><p>没有教师操作按钮的静态项目，可由网站维护者将已允许公开的题目登记到 <code>coursework/catalog.json</code>。将文件放入 <code>source/coursework/</code>，用 <code>notebook</code> 填写文件名，或用 <code>downloadUrl</code> 指向已公开的题目。每项的 <code>uploadUrl</code> 对应自己的收件链接。静态条目可用 <code>"expired": true</code> 手动关闭收件入口，移除此项后恢复按截止时间判断。</p></details>
+      </section>
+        <footer><a href="./">← 返回作业与考试</a><a href="#main">回到顶部 ↑</a></footer>
+      </div>
+    </div>
   </main>
 </body>
 </html>

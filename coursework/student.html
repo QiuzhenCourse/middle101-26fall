@@ -4,51 +4,129 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f8f6ef">
-  <title>学生操作说明 · 作业与考试</title>
+  <title>学生操作说明 · 101 怀柔示范班</title>
   <link rel="stylesheet" href="../style.css?v=b9d5031dda9f">
-  <link rel="stylesheet" href="coursework.css?v=98a9700aa9ac">
+  <link rel="stylesheet" href="guide.css?v=785fc3cc9493">
 </head>
 <body>
-  <a class="skip-link" href="#main">跳到学生操作说明</a>
+  <a class="skip-link" href="#main">跳到操作步骤</a>
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand" href="./">← 返回作业与考试</a>
       <span class="term">101 怀柔示范班</span>
     </div>
   </header>
-  <main class="container coursework" id="main">
-    <header class="coursework-heading">
+  <main class="container manual" id="main">
+    <header>
       <h1>学生操作说明</h1>
-      <p>刷新作业页可查看新作业。展开「查看之前的作业」可找到往期题目。更新后的作业文件会单独打开，请先下载自己已填写的版本。</p>
+      <p class="lead">从领取题目到提交答案，作业和测试都可以按以下步骤完成。已经写完的同学可以直接看第 5 步。</p>
       <div class="lesson-actions">
-        <a class="button button-primary" href="./">查看已发布题目</a>
+        <a class="button button-primary" href="./">查看作业与考试</a>
         <a class="button button-secondary" href="upload.html">前往上传页</a>
       </div>
     </header>
-
-    <section class="guide-section" aria-labelledby="download">
-      <h2 id="download">1. 下载题目或在线打开</h2>
-      <p>第三次测试起，请在教师通知后手动刷新一次「课后作业以及考试」页面。点击「下载试题」或「用 JupyterLite 打开」。如需复习第二次测试，在第三次测试上方展开「查看之前的测试」。再次点击可收起。</p>
-      <p>在「课后作业以及考试」找到对应项目，点击「下载题目」。如果该项目提供「用 JupyterLite 打开」，可直接在浏览器做题。</p>
-      <p>如果你已经下载了题目，也可以打开<a href="../lite/lab/index.html">课程 JupyterLite</a>，用左侧文件栏的上传按钮导入 <code>.ipynb</code>，然后双击文件打开。</p>
-    </section>
-    <section class="guide-section" aria-labelledby="save">
-      <h2 id="save">2. 保存并下载自己的答案</h2>
-      <ol>
-        <li>完成题目，按作业要求运行需要检查的代码单元格，并点击保存按钮。</li>
-        <li>在左侧文件列表右键点击你编辑过的 Notebook，选择 <strong>Download</strong>。</li>
-        <li>在下载目录确认文件后缀为 <code>.ipynb</code>。按老师要求命名，例如 <code>HW01_学号.ipynb</code>。</li>
-      </ol>
-      <p>JupyterLite 中的修改存放在当前浏览器。提交前，请确认上传的是刚下载的答案文件。<a href="../jupyterlite-guide/#backup-exercise">查看 JupyterLite 保存与下载截图</a></p>
-    </section>
-    <section class="guide-section" aria-labelledby="submit">
-      <h2 id="submit">3. 上传并确认结果</h2>
-      <ol>
-        <li>打开<a href="upload.html">上传页</a>，选择与你的作业或考试对应的收件箱。正在核对或暂时无法核对截止时间时，可直接点击「打开坚果云收件箱」。若老师已延长提交时间，请刷新上传页。能否提交以坚果云显示为准。</li>
-        <li>按收件箱提示填写班级、学号等必填信息，选择你的 <code>.ipynb</code> 文件并提交。学生无需注册坚果云账号。</li>
-        <li>看到提交成功后，保留提交凭证和本地文件。考试若有专用入口或访问限制，以老师发布的安排为准。</li>
-      </ol>
-    </section>
+    <div class="reading">
+      <nav class="chapters" aria-label="操作步骤">
+        <b>操作步骤</b>
+        <a href="#find"><span>01</span>找到本次任务</a>
+        <a href="#download"><span>02</span>选择答题方式</a>
+        <a href="#run"><span>03</span>运行并保存</a>
+        <a href="#save"><span>04</span>下载自己的答案</a>
+        <a href="#submit"><span>05</span>上传并确认</a>
+        <small>点击截图可查看大图。<br>图中任务、时间和姓名为示例。</small>
+      </nav>
+      <div class="steps">
+      <section aria-labelledby="find">
+        <h2 id="find"><span>01</span>找到老师布置的作业或测试</h2>
+        <p>从课程首页进入「课后作业以及考试」。学生无需登录。看到「尚未开放」时，等老师通知后<strong>刷新一次页面</strong>，再看按钮是否可以点击。</p>
+        <figure>
+          <a href="images/closed.png" target="_blank" rel="noopener" title="新窗口查看原图">
+            <img src="images/closed.png" alt="第 12 讲作业尚未开放。点卡片下方的「查看之前的作业」可以找往期作业。" width="1401" height="384" loading="eager">
+          </a>
+          <figcaption><span>图 1</span>第 12 讲作业尚未开放。点卡片下方的「查看之前的作业」可以找往期作业。</figcaption>
+        </figure>
+        <figure>
+          <a href="images/history.png" target="_blank" rel="noopener" title="新窗口查看原图">
+            <img src="images/history.png" alt="复习第二次测试时，在第三次测试下方展开「查看之前的测试」。" width="1401" height="66" loading="eager">
+          </a>
+          <figcaption><span>图 2</span>复习第二次测试时，在第三次测试下方展开「查看之前的测试」。</figcaption>
+        </figure>
+      </section>
+      <section aria-labelledby="download">
+        <h2 id="download"><span>02</span>在线答题，或下载到电脑</h2>
+        <p>核对标题，再选一种方式。<strong>用 JupyterLite 打开</strong>可以直接在浏览器中写代码。首次加载需要一点时间，请保持标签页打开。</p>
+        <figure>
+          <a href="images/open-hw-12.png" target="_blank" rel="noopener" title="新窗口查看原图">
+            <img src="images/open-hw-12.png" alt="作业开放后，点中间的「用 JupyterLite 打开」开始在线答题。" width="1401" height="222" loading="lazy">
+          </a>
+          <figcaption><span>图 3</span>作业开放后，点中间的「用 JupyterLite 打开」开始在线答题。</figcaption>
+        </figure>
+        <figure>
+          <a href="images/open-quiz-03.png" target="_blank" rel="noopener" title="新窗口查看原图">
+            <img src="images/open-quiz-03.png" alt="测试也可以在线作答。左侧的下载按钮写着「下载试题」。" width="1401" height="224" loading="lazy">
+          </a>
+          <figcaption><span>图 4</span>测试也可以在线作答。左侧的下载按钮写着「下载试题」。</figcaption>
+        </figure>
+        <p>如果电脑已安装 Jupyter Notebook 或 JupyterLab，可点「下载题目」或「下载试题」，在本地打开 <code>.ipynb</code>。写完后运行检查，保存到电脑，直接看<a href="#submit">第 5 步</a>。</p>
+      </section>
+      <section aria-labelledby="run">
+        <h2 id="run"><span>03</span>写代码，运行后保存</h2>
+        <p>核对顶部标签上的文件名，按题目要求写好姓名。点进指定的代码格，输入代码，按 <kbd>Shift</kbd> + <kbd>Enter</kbd> 运行。看到 <code>[*]</code> 时等一等，运行结束后检查输出。</p>
+        <figure style="width:748px">
+          <a href="images/answer.png" target="_blank" rel="noopener" title="新窗口查看原图">
+            <img src="images/answer.png" alt="用第 9 讲的代码格演示运行。下方的「运行检查 42」是示例输出，左上角软盘按钮用来保存。" width="1122" height="633" loading="lazy">
+          </a>
+          <figcaption><span>图 5</span>用第 9 讲的代码格演示运行。下方的「运行检查 42」是示例输出，左上角软盘按钮用来保存。</figcaption>
+        </figure>
+        <p>点击软盘图标，或按 <kbd>Ctrl</kbd> + <kbd>S</kbd> 保存。Mac 用 <kbd>⌘</kbd> + <kbd>S</kbd>。修改后记得再次运行并保存。</p>
+        <aside class="note">在线保存的内容留在当前浏览器中。换电脑、清理浏览器数据或打开老师更新的题目之前，请先下载自己的答案。</aside>
+      </section>
+      <section aria-labelledby="save">
+        <h2 id="save"><span>04</span>把写好的文件下载到电脑</h2>
+        <p>点左侧文件夹图标，双击进入 <code>coursework</code> 文件夹。找到与顶部答题标签同名的文件，<strong>右键点文件名，选 Download（下载）</strong>。Mac 也可以用双指轻点。</p>
+        <figure style="width:526px">
+          <a href="images/download.png" target="_blank" rel="noopener" title="新窗口查看原图">
+            <img src="images/download.png" alt="左上方的路径是 coursework，右键菜单里的 Download 可下载刚保存的文件。" width="789" height="579" loading="lazy">
+          </a>
+          <figcaption><span>图 6</span>左上方的路径是 coursework，右键菜单里的 Download 可下载刚保存的文件。</figcaption>
+        </figure>
+        <p>打开电脑上的「下载」文件夹，检查文件名和修改时间。课程页的「下载题目」「下载试题」会重新下载原题，交卷时要选刚从答题窗口下载的文件。</p>
+        <p>如需换电脑继续写，打开<a href="../lite/lab/index.html">课程 JupyterLite</a>，点文件栏上方的向上箭头，选中自己的答案文件，再双击文件名打开。</p>
+      </section>
+      <section aria-labelledby="submit">
+        <h2 id="submit"><span>05</span>把答案交到对应的坚果云收件箱</h2>
+        <p>回到本次任务卡片，点「前往上传页」。核对讲次或测试编号，查看截止时间，点「打开坚果云收件箱」。</p>
+        <figure>
+          <a href="images/submit-hw-12.png" target="_blank" rel="noopener" title="新窗口查看原图">
+            <img src="images/submit-hw-12.png" alt="交作业时，核对讲次和课题，再点「打开坚果云收件箱」。" width="1401" height="272" loading="lazy">
+          </a>
+          <figcaption><span>图 7</span>交作业时，核对讲次和课题，再点「打开坚果云收件箱」。</figcaption>
+        </figure>
+        <p>按收件箱要求填写姓名等信息，选中电脑里最新的答案文件。</p>
+        <figure>
+          <a href="images/inbox-name.png" target="_blank" rel="noopener" title="新窗口查看原图">
+            <img src="images/inbox-name.png" alt="核对收件箱标题、收集者和截止时间，在「名字」一栏填写自己的姓名。" width="1275" height="413" loading="lazy">
+          </a>
+          <figcaption><span>图 8</span>核对收件箱标题、收集者和截止时间，在「名字」一栏填写自己的姓名。</figcaption>
+        </figure>
+        <figure>
+          <a href="images/inbox-file.png" target="_blank" rel="noopener" title="新窗口查看原图">
+            <img src="images/inbox-file.png" alt="点虚线框内的「点击或拖拽上传文件」，也可以把文件拖到框内。" width="1275" height="254" loading="lazy">
+          </a>
+          <figcaption><span>图 9</span>点虚线框内的「点击或拖拽上传文件」，也可以把文件拖到框内。</figcaption>
+        </figure>
+        <figure>
+          <a href="images/inbox-check.png" target="_blank" rel="noopener" title="新窗口查看原图">
+            <img src="images/inbox-check.png" alt="文件名显示在上方，点右侧「删除」可更换文件。确认无误后点下方蓝色「提交」。" width="1275" height="335" loading="lazy">
+          </a>
+          <figcaption><span>图 10</span>文件名显示在上方，点右侧「删除」可更换文件。确认无误后点下方蓝色「提交」。</figcaption>
+        </figure>
+        <aside class="note"><strong>看到提交成功的提示后再关页面。</strong> 如果页面只显示文件名，说明还需要点「提交」。保留电脑上的答案文件，方便核对。</aside>
+        <p>如果收件箱按钮变灰或没有看到提交结果，请查看<a href="upload-guide.html#help">收件箱常见问题</a>。</p>
+      </section>
+        <footer><a href="./">← 返回作业与考试</a><a href="#main">回到顶部 ↑</a></footer>
+      </div>
+    </div>
   </main>
 </body>
 </html>
