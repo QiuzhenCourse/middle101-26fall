@@ -22,7 +22,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  sync:
+  deadlines:
     if: github.event_name != 'push' && github.ref == 'refs/heads/main' && github.repository == 'QiuzhenCourse/middle101-26fall'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -35,12 +35,10 @@ jobs:
         with:
           ref: main
           persist-credentials: false
-      - name: Compare authorized teaching files and stage safe updates
+      - name: Refresh public inbox deadlines only
         id: publications
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: python3 scripts/sync_publications.py
-      - name: Record publication revisions on this repository only
+      - name: Record collection dates
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -49,15 +47,15 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git diff --cached --stat
-          git commit -m 'Synchronize teacher publication revisions'
+          git commit -m 'Refresh public inbox deadlines'
           git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin HEAD:main
 
   build:
-    needs: sync
+    needs: deadlines
     if: >-
       always() && !cancelled() && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || (needs.sync.result == 'success' &&
-      (needs.sync.outputs.changed == 'true' || (github.event_name == 'workflow_dispatch' && inputs.rebuild))))
+      (github.event_name == 'push' || (needs.deadlines.result == 'success' &&
+      (needs.deadlines.outputs.changed == 'true' || (github.event_name == 'workflow_dispatch' && inputs.rebuild))))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

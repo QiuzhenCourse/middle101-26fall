@@ -1,50 +1,28 @@
+import os
+import tempfile
 import unittest
-from sync_publications import PRIMARY, CHANNEL, DATA, MIDDLE, allowed, plan
+from pathlib import Path
+from unittest.mock import patch
+import sync_publications as sync
 
 
 class PublicationTests(unittest.TestCase):
-    name = "source/lecture-02.ipynb"
-    a, b, c = ("a"*40, "b"*40, "c"*40)
-
-    def test_round_trip_and_no_echo(self):
-        for course in DATA, MIDDLE:
-            for sender, receiver in [(PRIMARY, CHANNEL), (CHANNEL, PRIMARY)]:
-                old, new, last = ({self.name: x} for x in (self.a, self.b, self.c))
-                changes, start = plan(sender, course, old, old, {}, {})
-                self.assertEqual(changes, {})
-                self.assertEqual(plan(sender, course, new, old, start, start), ({}, start))
-                changes, receipt = plan(receiver, course, old, new, start, start)
-                self.assertEqual(changes, new)
-                self.assertEqual(plan(receiver, course, new, new, receipt, start), ({}, receipt))
-                self.assertEqual(plan(sender, course, new, new, start, receipt), ({}, start))
-                # Receiver edits again before the sender's next poll.
-                changes, back = plan(sender, course, new, last, start, receipt)
-                self.assertEqual(changes, last)
-                self.assertEqual(plan(receiver, course, last, last, receipt, back), ({}, receipt))
-
-    def test_conflicts_deletions_and_invalid_receipts(self):
-        old = {self.name: [1, self.a]}
-        for ours, theirs in [(self.b, self.c), (self.a, None), (None, self.c)]:
-            with self.assertRaisesRegex(ValueError, self.name):
-                plan(PRIMARY, DATA, {self.name: ours} if ours else {},
-                     {self.name: theirs} if theirs else {}, old, old)
-        with self.assertRaises(ValueError):
-            plan(PRIMARY, DATA, {self.name: self.a}, {self.name: self.b},
-                 old, {self.name: [1, self.b]})
-
-    def test_ignore_non_publication_changes(self):
-        files = {x: self.b for x in ["build.sh", ".github/workflows/pages.yml",
-                 "teacher/worker.mjs", "coursework/catalog.json", "scripts/a.py",
-                 "source/../build.sh", "source/drafts/example.ipynb", "index.html"]}
-        for course in DATA, MIDDLE:
-            self.assertEqual(plan(PRIMARY, course, {}, files, {}, {}), ({}, {}))
-        self.assertFalse(allowed(DATA, "source/demo.ipynb"))
-        self.assertTrue(allowed(DATA, "source/lecture-24-part-1.ipynb"))
-        self.assertTrue(allowed(MIDDLE, "assets/lecture.css"))
-
-    def test_new_files_only_from_middle_teacher(self):
-        extra = {"source/coursework/作业 11.ipynb": self.b}
-        self.assertEqual(plan(PRIMARY, MIDDLE, {}, extra, {}, {})[0], extra)
-        self.assertEqual(plan(CHANNEL, MIDDLE, {}, extra, {}, {})[0], {})
-        with self.assertRaises(ValueError):
-            plan(PRIMARY, DATA, {}, {self.name: self.b}, {}, {})
+    @patch("sync_publications.subprocess.run")
+    @patch("sync_publications.refresh")
+    def test_only_deadlines(self, refresh, run):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)/"out"
+            with patch.dict(os.environ, GITHUB_REPOSITORY="QiuzhenCourse/middle101-26fall",
+                            GITHUB_REF="refs/heads/main", GITHUB_OUTPUT=str(path)):
+                refresh.return_value = False
+                sync.main()
+                run.assert_not_called()
+                refresh.return_value = True
+                sync.main()
+                run.assert_called_once_with(["git", "add", "--", "coursework/inbox-deadlines.json"], check=True)
+                self.assertEqual(path.read_text(), "changed=false\nchanged=true\n")
+                for repo, branch in [("archive/middle101-26fall","main"),("QiuzhenCourse/middle101-26fall","draft")]:
+                    os.environ.update(GITHUB_REPOSITORY=repo, GITHUB_REF="refs/heads/"+branch)
+                    with self.assertRaises(ValueError):
+                        sync.main()
+                self.assertEqual(refresh.call_count, 2)
