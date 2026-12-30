@@ -1,13 +1,15 @@
 :root {
   color-scheme: light;
-  --paper: #f8f6ef;
-  --panel: #fffdf8;
-  --ink: #132e29;
-  --muted: #536660;
-  --border: #d8ded3;
-  --teal: #103c35;
-  --teal-hover: #1f5148;
-  --accent: #9c491e;
+  --navy: #1f4260;
+  --yellow: #ffda47;
+  --paper: #f4f8fc;
+  --panel: #ffffff;
+  --ink: #18334c;
+  --muted: #4b6279;
+  --border: #cdddeb;
+  --blue: #286397;
+  --blue-hover: #1c476b;
+  --accent: #215c91;
   font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
   line-height: 1.65;
 }
@@ -39,7 +41,7 @@ a:focus-visible {
   padding: .5rem .85rem;
   transform: translateY(-180%);
   color: white;
-  background: var(--teal);
+  background: var(--blue);
 }
 
 .skip-link:focus {
@@ -52,7 +54,9 @@ a:focus-visible {
 }
 
 .site-header {
-  border-bottom: 1px solid var(--border);
+  background: var(--navy);
+  color: white;
+  border-bottom: 4px solid var(--yellow);
 }
 
 .header-inner {
@@ -72,7 +76,7 @@ a:focus-visible {
 
 .term {
   font-size: .875rem;
-  color: var(--muted);
+  color: #e3f0ff;
 }
 
 .intro {
@@ -81,8 +85,8 @@ a:focus-visible {
 
 .intro h1 {
   margin: 0;
-  font-family: "Songti SC", "Noto Serif CJK SC", SimSun, serif;
-  font-size: clamp(2rem, 5.8vw, 4.1rem);
+  color: var(--navy);
+  font-size: clamp(2rem, 5.5vw, 3.6rem);
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: .025em;
@@ -151,8 +155,8 @@ a:focus-visible {
   align-items: center;
   min-height: 2.8rem;
   padding: .55rem 1rem;
-  border: 1px solid var(--teal);
-  border-radius: .3rem;
+  border: 1px solid var(--blue);
+  border-radius: .42rem;
   font-size: .9rem;
   font-weight: 650;
   text-decoration: none;
@@ -160,20 +164,20 @@ a:focus-visible {
 
 .button-primary {
   color: white;
-  background: var(--teal);
+  background: var(--blue);
 }
 
 .button-primary:hover {
-  background: var(--teal-hover);
+  background: var(--blue-hover);
 }
 
 .button-secondary {
-  color: var(--teal);
-  background: transparent;
+  color: var(--blue);
+  background: var(--panel);
 }
 
 .button-secondary:hover {
-  background: #edf5ef;
+  background: #e6f1fc;
 }
 
 .lesson-detail {
@@ -187,10 +191,10 @@ a:focus-visible {
   width: min(100%, 27rem);
   justify-self: end;
   overflow: hidden;
-  border: 1px solid rgba(9, 43, 41, .22);
+  border: 1px solid rgba(23, 61, 97, .22);
   border-radius: .4rem;
-  background: var(--teal);
-  box-shadow: 0 .75rem 1.8rem rgba(9, 43, 41, .12);
+  background: var(--blue);
+  box-shadow: 0 .75rem 1.8rem rgba(23, 61, 97, .12);
 }
 
 .slide-cover img {
@@ -236,14 +240,17 @@ a:focus-visible {
 .lecture-nav {
   display: flex;
   flex-wrap: wrap;
-  gap: .5rem 1rem;
+  gap: .4rem 1.15rem;
   margin-top: .75rem;
   font-size: .9rem;
 }
 
 .lecture-nav a {
-  text-underline-offset: .18em;
-  color: var(--teal);
+  text-decoration: none;
+  font-weight: 600;
+  padding-block: .25rem;
+  border-bottom: 2px solid #c5dbf0;
+  color: var(--blue);
 }
 
 @media (max-width: 47rem) {
@@ -296,11 +303,47 @@ a:focus-visible {
 }
 
 .footer-content a {
-  color: var(--teal);
+  color: var(--blue);
   text-underline-offset: .24em;
   white-space: nowrap;
 }
 
 @media (max-width: 670px) {
   .footer-content { font-size: .8rem; }
+}
+
+.site-header :focus-visible { outline-color: var(--yellow); }
+h1, h2, h3 { color: var(--navy); }
+.lecture-nav a:is(:hover, :focus-visible) {
+  color: var(--navy);
+  border-color: var(--yellow);
+}
+.lesson-number::before,
+.coursework-section > h2::before {
+  content: "";
+  display: inline-block;
+  width: .28rem;
+  height: 1em;
+  vertical-align: -.11em;
+  background: var(--yellow);
+  margin-right: .56rem;
+}
+.lesson-featured {
+  background: linear-gradient(110deg, white 45%, #e7f2ff);
+  border-color: #bfd7ee;
+}
+.lesson:target, .coursework-item:target {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px #dcecfb;
+}
+.intro .button-primary, .coursework-heading .button-primary {
+  color: #14334d;
+  background: var(--yellow);
+  border-color: #f3c636;
+}
+.intro .button-primary:hover, .coursework-heading .button-primary:hover {
+  background: #ffcb29;
+}
+@media print {
+  .site-header, .site-header .term { color: var(--navy); background: white; }
 }

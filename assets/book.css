@@ -1,0 +1,40 @@
+/* Keep the reading view, sidebar and course masthead in the same palette. */
+.myst-top-nav {
+  background: #1f4260;
+  box-shadow: inset 0 -4px #ffda47;
+}
+.myst-top-nav .myst-home-link,
+.myst-top-nav :is(.myst-theme-button, .myst-top-nav-menu-button) {
+  color: white;
+}
+.myst-top-nav .myst-theme-button:hover { background: #286397; }
+.myst-top-nav .myst-search-bar {
+  color: #254c70;
+  background: white;
+  border-color: #c5dbf0;
+}
+.myst-top-nav .myst-search-bar .myst-search-text-placeholder { color: #465e75; }
+.myst-top-nav :focus-visible { outline-color: #ffda47; }
+html:not(.dark) {
+  --myst-color-accent-text: #215c91;
+  --myst-color-active-bg: #e6f1fc;
+  --myst-color-surface: #f2f7fc;
+  --myst-color-border: #cdddeb;
+}
+html:not(.dark) .myst-primary-sidebar-toc .myst-toc-item-exact {
+  background: #e6f1fc;
+  box-shadow: inset 4px 0 #ffda47;
+}
+html:not(.dark) article :is(.myst-fm-block-title, h2, h3, h4) {
+  color: #1f4260;
+}
+html:not(.dark) article a.link { color: #215c91; }
+html:not(.dark) article a.link:hover { text-decoration-color: #e5ae00; }
+article .myst-fm-block-title::after {
+  content: "";
+  display: block;
+  margin-top: .55em;
+  width: 3rem;
+  height: 4px;
+  background: #ffda47;
+}

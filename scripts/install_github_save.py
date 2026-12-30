@@ -61,6 +61,7 @@ def main():
     config_file.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
 
     assets = ROOT / "assets"
+    ui_version = hashlib.sha256((assets / 'teacher-ui.css').read_bytes()).hexdigest()[:12]
     for name in ("teacher-ui.js", "teacher-ui.css"):
         copyfile(assets / name, LITE / name)
     published = published_files()
@@ -92,7 +93,7 @@ def main():
             continue  # The root and compatibility redirects only navigate to an app.
         html = re.sub(r"<!-- course-save:start -->.*?<!-- course-save:end -->\n?", "", html, flags=re.S)
         tags = ('<!-- course-save:start -->\n'
-                '<link rel="stylesheet" href="../teacher-ui.css?v=81cdb9d924ee">\n'
+                f'<link rel="stylesheet" href="../teacher-ui.css?v={ui_version}">\n'
                 f'<link rel="stylesheet" href="../github-save.css?v={version}">\n'
                 f'<script type="module" src="../github-save.js?v={version}"></script>\n'
                 '<!-- course-save:end -->\n')

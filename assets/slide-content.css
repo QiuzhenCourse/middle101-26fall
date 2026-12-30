@@ -1,23 +1,26 @@
 /* Course typography and cell styling for RISE Lite presentations. */
 .rise-lite-overlay {
+  --course-heading: #1f4260;
   --jp-content-font-family: Arial, sans-serif;
   --jp-content-font-size1: 16px;
   --jp-content-line-height: 1.5;
   --jp-code-font-family: "Fira Code", Consolas, monospace;
   --jp-code-font-size: 20px;
   --jp-code-line-height: 1.4;
-  --course-code-background: #f6f8fa;
-  --course-inline-code-background: #e6e6e6;
+  --course-code-background: #f2f7fc;
+  --course-inline-code-background: #dfebf7;
 }
 
 body[data-jp-theme-light="false"] .rise-lite-overlay,
 .rise-lite-overlay.rise-lite-dark {
+  --course-heading: #e3f0ff;
   --course-code-background: #24292f;
   --course-inline-code-background: #363636;
 }
 
 .rise-lite-overlay {
   background-color: var(--jp-layout-color0);
+  box-shadow: inset 0 4px #ffda47;
 }
 
 .rise-lite-overlay .reveal {
@@ -36,7 +39,7 @@ body[data-jp-theme-light="false"] .rise-lite-overlay,
   font-weight: 700;
   line-height: 1.5;
   margin: var(--course-heading-top, 1em) 0 0.5em;
-  color: inherit;
+  color: var(--course-heading);
   text-transform: none;
   letter-spacing: normal;
   text-shadow: none;
@@ -163,8 +166,8 @@ body[data-jp-theme-light="false"] .rise-lite-overlay,
 }
 
 .rise-lite-overlay .jp-Cell .jp-RenderedHTMLCommon table {
-  --course-inline-code-background: #e6e6e6;
-  --course-code-background: #f6f8fa;
+  --course-inline-code-background: #dfebf7;
+  --course-code-background: #f2f7fc;
   width: auto;
   min-width: 70%;
   max-width: 100%;
@@ -184,7 +187,7 @@ body[data-jp-theme-light="false"] .rise-lite-overlay,
 }
 
 .rise-lite-overlay .jp-Cell .jp-RenderedHTMLCommon table th {
-  background: #4472c4;
+  background: #286397;
   color: #fff;
   font-size: 20px;
   font-weight: 700;
@@ -194,7 +197,7 @@ body[data-jp-theme-light="false"] .rise-lite-overlay,
   background: #fff;
   color: #000;
   font-size: 18px;
-  border-bottom: 1px solid #d6d6d6;
+  border-bottom: 1px solid #cadcec;
 }
 
 .rise-lite-overlay .jp-Cell .jp-RenderedHTMLCommon img {

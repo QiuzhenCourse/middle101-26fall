@@ -91,9 +91,9 @@
 
 .button.button-disabled,
 .button.button-disabled:hover {
-  color: #62706a;
-  background: #e6e9e5;
-  border-color: #c3ccc6;
+  color: #4b6279;
+  background: #e8eef4;
+  border-color: #cdddeb;
   font-family: inherit;
   cursor: not-allowed;
 }
@@ -112,7 +112,7 @@
   gap: .6rem;
   align-items: center;
   padding-inline-start: 1rem;
-  border-inline-start: 1px solid #bcc8bf;
+  border-inline-start: 1px solid #cdddeb;
 }
 
 @container (max-width: 46rem) {
@@ -153,14 +153,14 @@
   border: 1px solid var(--border);
   border-radius: .55rem;
   background: var(--panel);
-  color: var(--teal);
+  color: var(--blue);
   font-weight: 650;
   cursor: pointer;
   list-style: none;
 }
 
 .previous-exams > summary::-webkit-details-marker { display: none; }
-.previous-exams > summary:hover { background: #edf5ef; }
+.previous-exams > summary:hover { background: #e6f1fc; }
 .previous-exams > summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .previous-exams > summary::before {
   content: "";
