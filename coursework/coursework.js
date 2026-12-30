@@ -1,5 +1,6 @@
 "use strict";
 
+const originalDownloadLabel = "下载原题（不含作答）";
 const teacherOrigin = "https://middle101-teacher.qiuzhencourse.workers.dev";
 const homework = document.getElementById("homework");
 const exams = document.getElementById("exams");
@@ -147,7 +148,7 @@ function showReleases(list, entries, emptyMessage, sharedUpload) {
     card.id = entry.id;
     const actions = actionsFor(card);
     if (entry.notebook) {
-      const download = button("下载题目", "materials/" + encodeURIComponent(entry.notebook), true);
+      const download = button(originalDownloadLabel, "materials/" + encodeURIComponent(entry.notebook), true);
       download.download = entry.notebook;
       actions.append(download);
       actions.append(button("用 JupyterLite 打开",
@@ -244,7 +245,7 @@ function publishedCard(item){
   if(uploads){
     renderInbox(actions,item.uploadUrl);
   }else{
-    const download=button("下载题目",hwFolder+item.id+"-"+item.hash+".ipynb",true);
+    const download=button(originalDownloadLabel,hwFolder+item.id+"-"+item.hash+".ipynb",true);
     download.download="homework-"+item.id.slice(3)+".ipynb";
     const query=new URLSearchParams({exam:item.id,v:item.hash});
     actions.append(download,button("用 JupyterLite 打开","../lite/lab/index.html?"+query),
@@ -349,12 +350,12 @@ async function showStaticExam(card) {
       renderInbox(actions, info.uploadUrl);
       status.textContent = "请提交填写好姓名的 .ipynb 答卷。";
     } else {
-      const download = button("下载试题",URL.createObjectURL(new Blob([bytes],{type:"application/x-ipynb+json"})),true);
+      const download = button(originalDownloadLabel,URL.createObjectURL(new Blob([bytes],{type:"application/x-ipynb+json"})),true);
       download.download = id + ".ipynb";
       const query = new URLSearchParams({exam:id,v:hash});
       actions.replaceChildren(download, button("用 JupyterLite 打开","../lite/lab/index.html?"+query),
         button("前往上传页","upload.html"+(demo?"?exam="+demo:"")+"#"+id));
-      status.textContent = demo ? "模拟试题已开放，不收取答卷。" : "试题已开放。请保存并下载答卷后再提交。";
+      status.textContent = demo ? "模拟试题已开放，不收取答卷。" : "试题已开放。在线作答后，请从 JupyterLite 左侧文件栏下载自己的答卷。";
     }
   } catch {
     status.textContent = "暂时无法读取考试文件，请检查网络并刷新页面。";
